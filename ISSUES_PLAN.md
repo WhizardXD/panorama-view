@@ -53,6 +53,26 @@ whether Firefox shows the label of a group whose tabs are all hidden.
 
 ## Priority 1: data loss and broken behaviour
 
+Status (branch `claude/priority-1-data-loss`). Each fix has scenarios in
+`test/scenarios/`; all of them still need a check in a real Firefox.
+
+| Version | Issues | What changed |
+|---|---|---|
+| 0.10.1 | #149 | A window's group data is read again when Firefox restores the window (waiting up to 2 s), merged into the cache, and IDs that collide are remapped. A default group is only made when nothing comes back. |
+| 0.10.2 | #148 | Each window's groups and tabs are kept as a snapshot. Closed windows go to a "Recently closed windows" list (10 newest) in Options → Backup, with a Restore button. |
+| 0.10.3 | #169 | Startup never merges, drops or reassigns groups when group data is missing or late: it waits, then recreates missing groups with their old IDs. Auto-backup defaults to every 30 minutes, and a backup is taken at startup before anything changes. Empty backups never push good ones out. |
+| 0.10.4 | #168 | One function decides a new tab's group, in this order: the group asked for, the tab's saved group, the opener's group, then the active group. |
+| 0.10.5 | #166, #142, #165, #147, #152, #163, #162, #143 | Closing tabs (window kept, successor in the same group), the overview tab (moved, pinned, stale tiles), backup save and restore, and tabs opened from pinned tabs. |
+| none | #141 | No code: ask for a fresh report on 0.10.5. |
+
+Behaviour changes to check by hand:
+- Hide mode: while the active group is down to one visible tab, the Panorama
+  View tab stays in the tab strip beside it. While the overview is active, one
+  tab of the active group stays visible. Both are needed because Firefox closes
+  the window, and discards the hidden tabs, when the last visible tab closes.
+- New windows (Ctrl+N) may take up to ~150 ms longer to get their first group.
+
+
 | Issue | Problem | Likely cause / fix | Size |
 |---|---|---|---|
 | #149 (13 👍) | Restoring a closed window loses its groups | `windowCreated` always creates a fresh group, and the group cache is only read from session data at startup. On `windows.onCreated`, read the window's `groups` session value (retry briefly, since Firefox restores it after the event), merge it into the cache, and only create a default group if nothing comes back. 0.10.0 also re-adopts the restored native groups. | M |
@@ -110,8 +130,7 @@ whether Firefox shows the label of a group whose tabs are all hidden.
 ## Suggested order
 
 1. Test 0.10.0 by hand in Firefox 139+ and release it. It closes #158 and #167.
-2. Data-loss fixes: #149, #148, #169 (with auto-backup on by default), then
-   #166, #142, #165.
+2. Data-loss fixes: done in 0.10.1 to 0.10.5 (see above); test by hand.
 3. Quick wins: #153/#171 icon, #144/#134 scrolling, #108, #164, #147, #143.
 4. Re-test and close #163, #162, #141, #160, #1, #73.
 5. Features: auto-arrange (#62 and related), search (#78), context menu (#39).
