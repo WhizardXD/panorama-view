@@ -35,6 +35,9 @@ async function created(tab) {
 		tab.groupId = -1;
 
 	} else {
+		// a restored window's groups (and the tab's group) may still be loading
+		await addon.tabGroups.windowReady(tab.windowId);
+
 		if (tab.groupId == undefined) {
 			tab.groupId = await addon.tabs.getGroupIdTimeout(tab.id, 100); // random timeout
 		}
@@ -65,6 +68,8 @@ async function attached(tabId, attachInfo) {
 	if (panoramaViewTab && panoramaViewTab.active) {
 		core.hideTabs(tabId);
 	}
+
+	await addon.tabGroups.windowReady(attachInfo.newWindowId);
 
 	const tabGroupId = await addon.tabs.getGroupId(tabId);
 
@@ -135,6 +140,8 @@ async function updated(tabId, changeInfo, tab) {
 
 
 async function activated(activeInfo) {
+
+	await addon.tabGroups.windowReady(activeInfo.windowId);
 
 	const tab = await browser.tabs.get(activeInfo.tabId);
 

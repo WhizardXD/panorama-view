@@ -20,6 +20,7 @@ async function setupWindows() {
 	const windows = browser.windows.getAll({});
 
 	for (const window of await windows) {
+		await addon.tabGroups.windowReady(window.id);
 		const groups = await addon.tabGroups.query({windowId: window.id});
 		if (groups.length == 0) {
 			await addon.tabGroups.create({windowId: window.id});

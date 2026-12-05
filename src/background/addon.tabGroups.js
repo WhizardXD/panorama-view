@@ -13,8 +13,16 @@ let groupUuid = 0;
 let groups    = []; // cache
 let groupLock = new Mutex();
 
+const windowsReady   = new Map(); // window ID -> promise, resolved once the window's groups are loaded
+const readyWindows   = new Set(); // windows whose groups are loaded
+const loadingWindows = new Set(); // windows that might still get groups restored by Firefox
+
 function newGroupId() {
 	return groupUuid += 1;
+}
+
+function sleep(ms) {
+	return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 async function saveGroups() {
@@ -27,6 +35,10 @@ async function saveGroups() {
 				windowGroups.push(group);
 			}
 		}
+		// don't overwrite groups Firefox is restoring (or has restored) for a new window
+		if (loadingWindows.has(window.id)) return;
+		if (!readyWindows.has(window.id) && windowGroups.length == 0) return;
+
 		await browser.sessions.setWindowValue(window.id, 'groups', windowGroups);
 	}));
 }
@@ -66,6 +78,9 @@ export async function initialize() {
 	for (const window of windows) {
 		let windowGroups = await browser.sessions.getWindowValue(window.id, 'groups');
 
+		readyWindows.add(window.id);
+		windowsReady.set(window.id, Promise.resolve());
+
 		if (!windowGroups) continue;
 
 		for (let group of windowGroups) {
@@ -84,15 +99,172 @@ export async function initialize() {
 	browser.windows.onCreated.addListener(windowCreated);
 	browser.windows.onRemoved.addListener(windowId => {
 		groups = groups.filter(group => group.windowId != windowId);
+		windowsReady.delete(windowId);
+		readyWindows.delete(windowId);
+		loadingWindows.delete(windowId);
 	});
 }
 
 
 function windowCreated(window) {
-	if (!backup.opening) {
-		create({}, window.id);
+	windowReady(window.id);
+}
+
+
+// resolves once the groups of the window are known: right away for windows
+// that were open at startup, after a restored window's groups are loaded, or
+// after a new window got its first group
+export function windowReady(windowId) {
+	if (!windowsReady.has(windowId)) {
+		if (backup.opening) {
+			// backup.open() creates the window's groups itself
+			readyWindows.add(windowId);
+			windowsReady.set(windowId, Promise.resolve());
+		} else {
+			loadingWindows.add(windowId);
+			windowsReady.set(windowId, loadWindow(windowId).catch(error => {
+				console.error('Panorama View: loading the groups of a new window failed', error);
+			}).finally(() => {
+				loadingWindows.delete(windowId);
+				if (windowsReady.has(windowId)) readyWindows.add(windowId);
+			}));
+		}
 	}
-	native.schedule(window.id);
+	return windowsReady.get(windowId);
+}
+
+export function isWindowReady(windowId) {
+	return readyWindows.has(windowId);
+}
+
+
+// A new window is either really new, or restored by Firefox ("Restore closed
+// window", or a session restored while Panorama View runs). A restored
+// window brings its groups back as session values, but they can become
+// readable only after windows.onCreated, so wait a bit for them before
+// giving the window a new group.
+async function loadWindow(windowId) {
+
+	const windowGroupsExist = () => groups.some(group => group.windowId == windowId);
+
+	let restored = undefined;
+	for (let delay = 10, waited = 0; waited < 2000; waited += delay, delay = Math.min(delay * 2, 250)) {
+		if (!loadingWindows.has(windowId)) return; // window closed
+		if (windowGroupsExist()) break;            // groups created by us meanwhile (backup, overview)
+
+		restored = await browser.sessions.getWindowValue(windowId, 'groups').catch(() => undefined);
+		if (Array.isArray(restored) && restored.length > 0) break;
+
+		restored = undefined;
+
+		// a really new window (Ctrl+N, a torn-off tab) shows no sign of being
+		// restored: don't keep it waiting for groups that won't come
+		if (waited >= 150 && !(await looksRestored(windowId))) break;
+
+		await sleep(delay);
+	}
+
+	if (!loadingWindows.has(windowId)) return;
+
+	if (windowGroupsExist() || restored == undefined) {
+		loadingWindows.delete(windowId);
+		readyWindows.add(windowId);
+
+		if (windowGroupsExist()) {
+			let unlock = await groupLock.lock();
+			await saveGroups();
+			await unlock();
+		} else if ((await browser.windows.getAll({})).some(window => window.id == windowId)) {
+			await create({}, windowId);
+		}
+		native.schedule(windowId);
+		return;
+	}
+
+	// restored tabs keep their 'groupId' tab values; wait for them too, so
+	// they can be remapped below and the tab events see them
+	const tabGroupIds = await restoredTabGroupIds(windowId);
+
+	let unlock = await groupLock.lock();
+
+	// group IDs must stay unique across windows: keep groupUuid above every
+	// restored ID, and give restored groups whose ID is taken a new one
+	for (const group of restored) {
+		if (group.id > groupUuid) groupUuid = group.id;
+	}
+
+	let usedIds = new Set(groups.map(group => group.id));
+	let remap   = new Map(); // restored ID -> new ID
+
+	for (let group of restored) {
+		group.windowId = windowId;
+		if (usedIds.has(group.id)) {
+			const id = newGroupId();
+			remap.set(group.id, id);
+			group.id = id;
+		}
+		usedIds.add(group.id);
+	}
+
+	groups = groups.concat(restored);
+
+	loadingWindows.delete(windowId);
+	readyWindows.add(windowId);
+
+	await saveGroups();
+
+	await unlock();
+
+	await Promise.all(Array.from(tabGroupIds).map(async([tabId, groupId]) => {
+		if (remap.has(groupId)) {
+			await browser.sessions.setTabValue(tabId, 'groupId', remap.get(groupId)).catch(error => {});
+		}
+	}));
+
+	let activeGroupId = await browser.sessions.getWindowValue(windowId, 'activeGroup');
+	if (remap.has(activeGroupId)) {
+		activeGroupId = remap.get(activeGroupId);
+	}
+	if (!restored.some(group => group.id == activeGroupId)) {
+		const activeTab = (await browser.tabs.query({windowId: windowId, active: true}))[0];
+		const groupId   = activeTab ? await browser.sessions.getTabValue(activeTab.id, 'groupId') : undefined;
+		activeGroupId   = restored.some(group => group.id == groupId) ? groupId : restored[0].id;
+	}
+	await browser.sessions.setWindowValue(windowId, 'activeGroup', activeGroupId);
+
+	await core.toggleVisibleTabs(windowId, activeGroupId);
+	native.schedule(windowId);
+}
+
+
+// A restored window's tabs carry 'groupId' values of groups no open window
+// has. (A tab torn off into a new window keeps a group of its old window.)
+async function looksRestored(windowId) {
+	const tabs = await browser.tabs.query({windowId: windowId}).catch(() => []);
+	const groupIds = await Promise.all(tabs.map(tab => browser.sessions.getTabValue(tab.id, 'groupId').catch(() => undefined)));
+	return groupIds.some(groupId => groupId != undefined && groupId != -1 && !groups.some(group => group.id == groupId));
+}
+
+
+// 'groupId' tab values of a restored window's tabs (tab ID -> group ID),
+// waiting up to a second for values Firefox hasn't restored yet
+async function restoredTabGroupIds(windowId) {
+	let tabGroupIds = new Map();
+
+	for (let delay = 10, waited = 0; ; waited += delay, delay = Math.min(delay * 2, 250)) {
+		const tabs = await browser.tabs.query({windowId: windowId});
+
+		await Promise.all(tabs.map(async(tab) => {
+			if (!tabGroupIds.has(tab.id)) {
+				const groupId = await browser.sessions.getTabValue(tab.id, 'groupId').catch(() => undefined);
+				if (groupId != undefined) tabGroupIds.set(tab.id, groupId);
+			}
+		}));
+
+		if (waited >= 1000 || tabs.every(tab => tabGroupIds.has(tab.id))) break;
+		await sleep(delay);
+	}
+	return tabGroupIds;
 }
 
 

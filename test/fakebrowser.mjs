@@ -211,6 +211,62 @@ export function makeBrowser({nativeGroups = true} = {}) {
 		return g.id;
 	};
 	b._userUpdateGroup = (id, u) => { const g = groups.get(id); Object.assign(g, u); b.tabGroups.onUpdated.fire(clone(g)); };
+
+	// user closes a window: Firefox keeps its tabs, native groups and session
+	// values in "Recently closed windows" (returned here)
+	b._closeWindow = (windowId) => {
+		const closed = {
+			values: clone(winValues.get(windowId) || {}),
+			groups: [...groups.values()].filter(g => g.windowId == windowId).map(clone),
+			tabs: winTabs(windowId).map(t => ({id: t.id, url: t.url, title: t.title, pinned: t.pinned, hidden: t.hidden, active: t.active,
+				lastAccessed: t.lastAccessed, groupId: t.groupId, values: clone(tabValues.get(t.id) || {})})),
+		};
+		for (const t of winTabs(windowId)) {
+			tabs.splice(tabs.indexOf(t), 1);
+			tabValues.delete(t.id);
+			b.tabs.onRemoved.fire(t.id, {windowId, isWindowClosing: true});
+		}
+		for (const g of closed.groups) {
+			groups.delete(g.id);
+			b.tabGroups.onRemoved.fire(clone(g), {isWindowClosing: true});
+		}
+		windows.delete(windowId); winValues.delete(windowId);
+		reindex();
+		b.windows.onRemoved.fire(windowId);
+		return closed;
+	};
+
+	// "Restore closed window": a new window with new window, tab and native
+	// group IDs. The session values are readable either before the events fire
+	// (valuesFirst) or only `valuesDelay` ms after them.
+	// Returns the new window ID and the new tab IDs in the closed tabs' order.
+	b._restoreWindow = (closed, {valuesFirst = false, valuesDelay = 50} = {}) => {
+		const id = nextWinId++;
+		windows.set(id, {id});
+		const groupIds = new Map(); // old native ID -> new native ID
+		for (const g of closed.groups) {
+			const ng = Object.assign(clone(g), {id: nextGroupId++, windowId: id});
+			groups.set(ng.id, ng); groupIds.set(g.id, ng.id);
+		}
+		const restored = closed.tabs.map(c => {
+			const t = {id: nextTabId++, windowId: id, url: c.url, title: c.title, pinned: c.pinned, hidden: c.hidden, active: c.active,
+				lastAccessed: c.lastAccessed, groupId: nativeGroups && c.groupId != -1 ? groupIds.get(c.groupId) : -1};
+			tabs.push(t);
+			return t;
+		});
+		reindex();
+		const setValues = () => {
+			winValues.set(id, clone(closed.values));
+			closed.tabs.forEach((c, i) => tabValues.set(restored[i].id, clone(c.values)));
+		};
+		if (valuesFirst) setValues(); else setTimeout(setValues, valuesDelay);
+		b.windows.onCreated.fire({id});
+		for (const t of restored) b.tabs.onCreated.fire(pub(t));
+		if (nativeGroups) for (const g of closed.groups) b.tabGroups.onCreated.fire(clone(groups.get(groupIds.get(g.id))));
+		const active = restored.find(t => t.active);
+		if (active) b.tabs.onActivated.fire({tabId: active.id, windowId: id});
+		return {w: id, tabIds: restored.map(t => t.id)};
+	};
 	b._sleep = sleep;
 	return b;
 }

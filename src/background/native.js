@@ -243,6 +243,12 @@ function panoramaIdFor(nativeId) {
 
 
 async function syncWindow(windowId) {
+	// a new window's groups may still be restored; don't adopt its native groups before that
+	if (!tabGroups.isWindowReady(windowId)) {
+		tabGroups.windowReady(windowId).then(() => schedule(windowId));
+		return;
+	}
+
 	const unlock = await syncLock.lock();
 	try {
 		await syncWindowLocked(windowId);
