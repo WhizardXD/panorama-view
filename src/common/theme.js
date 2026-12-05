@@ -54,8 +54,12 @@ function darkToggle(dark) {
 	}
 }
 
+// only swap the theme class: the page keeps its own classes on body (e.g. hide-new-tab-tiles)
+const THEME_CLASSES = ['light', 'dark', 'custom'];
+
 function update(themeType) {
-	document.body.className = themeType;
+	document.body.classList.remove(...THEME_CLASSES.filter(name => name != themeType));
+	document.body.classList.add(themeType);
 }
 
 function priority(array) {
