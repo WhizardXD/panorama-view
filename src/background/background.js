@@ -14,6 +14,44 @@ import * as native from './native.js'
 
 
 
+// recreate groups that tabs still belong to but that have no saved data (lost
+// or not restored session data), instead of merging their tabs into one group
+async function recoverMissingGroups() {
+
+	const windows = await browser.windows.getAll({populate: true});
+
+	const groupIds = new Set((await addon.tabGroups.query()).map(group => group.id));
+
+	for (const window of windows) {
+		for (const tab of window.tabs) {
+			if (tab.pinned) continue;
+
+			const tabGroupId = await addon.tabs.getGroupId(tab.id);
+			if (addon.tabGroups.isGroupId(tabGroupId) && !groupIds.has(tabGroupId)) {
+				await addon.tabGroups.recover(tabGroupId, window.id, tab.groupId);
+				groupIds.add(tabGroupId);
+			}
+		}
+
+		// make sure the active group is one of the window's groups
+		const groups = await addon.tabGroups.query({windowId: window.id});
+		if (groups.length == 0) continue;
+
+		const activeGroupId = await addon.tabGroups.getActiveId(window.id);
+		if (!groups.some(group => group.id == activeGroupId)) {
+			const activeTab = window.tabs.find(tab => tab.active);
+			const activeTabGroupId = activeTab ? await addon.tabs.getGroupId(activeTab.id) : undefined;
+
+			if (groups.some(group => group.id == activeTabGroupId)) {
+				await addon.tabGroups.setActiveId(window.id, activeTabGroupId);
+			} else {
+				groups.sort((a, b) => b.lastAccessed - a.lastAccessed);
+				await addon.tabGroups.setActiveId(window.id, groups[0].id);
+			}
+		}
+	}
+}
+
 // make sure each window has a group
 async function setupWindows() {
 
@@ -65,6 +103,10 @@ async function init() {
 
 	browser.commands.onCommand.addListener(handleCommands);
 
+	// back up before anything is created or moved
+	await backup.startupBackup();
+
+	await recoverMissingGroups();
 	await setupWindows();
 	await salvageGrouplessTabs();
 

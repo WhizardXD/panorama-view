@@ -46,7 +46,7 @@ export async function create(appId) {
 
 		for (const group of groups) {
 
-			let rect = await addon.tabGroups.getGroupValue(group.id, 'rect', browser.runtime.id);
+			let rect = await addon.tabGroups.getGroupValue(group.id, 'rect', browser.runtime.id).catch(error => undefined);
 			if (!rect) rect = {x: 0, y: 0, w: 0.5, h: 0.5};
 
 			let tabGroup = {
@@ -143,6 +143,8 @@ export async function open(backup) {
 
 
 // auto backup
+const DEFAULT_INTERVAL = 30; // minutes
+
 let autoBackupInterval;
 
 export async function start() {
@@ -163,7 +165,9 @@ export async function setInterval(interval) {
 }
 
 export async function getInterval() {
-	return (await browser.storage.local.get('autoBackupInterval')).autoBackupInterval || 0;
+	const storage = await browser.storage.local.get('autoBackupInterval');
+	if (!storage.hasOwnProperty('autoBackupInterval')) return DEFAULT_INTERVAL; // never set
+	return Number(storage.autoBackupInterval) || 0; // 0 = never
 }
 
 export async function getBackups() {
@@ -185,7 +189,18 @@ export async function getMaxBackups() {
 	return (await browser.storage.local.get('autoBackupMaxCount')).autoBackupMaxCount || 3;
 }
 
-async function autoBackup() {
+function countTabs(data) {
+	let count = 0;
+	for (const window of (data && data.windows) || []) {
+		count += (window.pinnedTabs || []).length;
+		for (const tabGroup of window.tabGroups || []) {
+			count += (tabGroup.tabs || []).length;
+		}
+	}
+	return count;
+}
+
+export async function saveAutoBackup(data) {
 
 	let storage = await browser.storage.local.get('autoBackup');
 
@@ -193,18 +208,43 @@ async function autoBackup() {
 		storage.autoBackup = [];
 	}
 
-	let backup = {
-		time: Date.now(),
-		data: await create()
-	}
+	const latest = storage.autoBackup[0];
 
-	storage.autoBackup.unshift(backup);
+	// an empty backup (e.g. group data that couldn't be read) must not push good ones out
+	if (countTabs(data) == 0 && latest && countTabs(latest.data) > 0) return false;
+
+	// nothing changed since the last backup, keep the older ones
+	if (latest && JSON.stringify(latest.data) == JSON.stringify(data)) return false;
+
+	storage.autoBackup.unshift({
+		time: Date.now(),
+		data: data
+	});
 
 	const maxBackups = await getMaxBackups();
 	while (storage.autoBackup.length > maxBackups) {
 		storage.autoBackup.pop();
 	}
 
-	browser.storage.local.set(storage);
+	await browser.storage.local.set(storage);
+	return true;
+}
+
+async function autoBackup() {
+	await saveAutoBackup(await create());
+}
+
+// one backup at startup, taken before any group is created or tab is moved
+export async function startupBackup() {
+	try {
+		if (await getInterval() <= 0) return; // the user turned automatic backups off
+
+		const data = await create();
+		if (countTabs(data) > 0) {
+			await saveAutoBackup(data);
+		}
+	} catch (error) {
+		console.error('Panorama View: startup backup failed', error);
+	}
 }
 

@@ -25,6 +25,7 @@ export function initialize() {
 
 async function created(tab) {
 
+	const nativeGroupId = tab.groupId;
 	tab.groupId = undefined;
 
 	if (core.openingPanoramaView) {
@@ -41,9 +42,9 @@ async function created(tab) {
 		if (tab.groupId == undefined) {
 			tab.groupId = await addon.tabs.getGroupIdTimeout(tab.id, 100); // random timeout
 		}
-		// check if group exists
-		const groups = await addon.tabGroups.query({windowId: tab.windowId});
-		const groupsExists = groups.find(group => group.id == tab.groupId);
+		// check if group exists, recreate it if Panorama View has no data for it
+		const group = await addon.tabGroups.recover(tab.groupId, tab.windowId, nativeGroupId);
+		const groupsExists = group && group.windowId == tab.windowId;
 
 		if (!groupsExists) {
 			tab.groupId = undefined;
@@ -151,9 +152,9 @@ async function activated(activeInfo) {
 		let tabGroupId = await addon.tabs.getGroupIdTimeout(activeInfo.tabId, 100); // random timeout
 
 		if (tabGroupId != -1) {
-			// check if group exists
-			const groups = await addon.tabGroups.query({windowId: activeInfo.windowId});
-			const groupsExists = groups.find(group => group.id == tabGroupId);
+			// check if group exists, recreate it if Panorama View has no data for it
+			const group = await addon.tabGroups.recover(tabGroupId, activeInfo.windowId, tab.groupId);
+			const groupsExists = group && group.windowId == activeInfo.windowId;
 
 			if (!groupsExists) {
 				tabGroupId = undefined;

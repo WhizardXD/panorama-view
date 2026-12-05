@@ -343,7 +343,14 @@ async function syncWindowLocked(windowId) {
 			const nativeGroup = nativeById.get(tab.nativeGroupId);
 			if (!nativeGroup) continue;
 
-			const group = await tabGroups.create({
+			// the tab's own Panorama group has no data (lost or not restored yet): recreate it with the same ID
+			let group = undefined;
+			if (tabGroups.isGroupId(tab.panoramaGroupId) && !groupIds.has(tab.panoramaGroupId)) {
+				group = await tabGroups.recover(tab.panoramaGroupId, windowId, nativeGroup.id);
+				if (group && group.windowId != windowId) group = undefined;
+			}
+
+			if (!group) group = await tabGroups.create({
 				windowId: windowId,
 				title:    nativeGroup.title || undefined,
 				color:    nativeGroup.color

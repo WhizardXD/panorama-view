@@ -2,6 +2,9 @@
 	"defaultGroupName": {
 		"message": "Unnamed"
 	},
+	"recoveredGroupName": {
+		"message": "Recovered group"
+	},
 
 	"newTabGroup": {
 		"message": "New Tab Group"

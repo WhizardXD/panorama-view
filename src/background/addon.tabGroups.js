@@ -14,6 +14,8 @@ let groupUuid = 0;
 let groups    = []; // cache
 let groupLock = new Mutex();
 
+const removedGroupIds = new Set(); // groups the user removed in this session; recover() leaves them removed
+
 const windowsReady   = new Map(); // window ID -> promise, resolved once the window's groups are loaded
 const readyWindows   = new Set(); // windows whose groups are loaded
 const loadingWindows = new Set(); // windows that might still get groups restored by Firefox
@@ -24,6 +26,10 @@ function newGroupId() {
 
 function sleep(ms) {
 	return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+export function isGroupId(groupId) {
+	return Number.isInteger(groupId) && groupId > 0;
 }
 
 async function saveGroups() {
@@ -74,11 +80,39 @@ export async function getActiveId(windowId) {
 }
 
 
+// Firefox may not have restored a window's session data yet when the add-on
+// starts. If its tabs belong to groups but the window has none, wait a bit
+// for the data before concluding there are no groups.
+async function hasGroupedTabs(windowId) {
+	const tabs = await browser.tabs.query({windowId: windowId});
+	for (const tab of tabs) {
+		if (isGroupId(await browser.sessions.getTabValue(tab.id, 'groupId'))) return true;
+	}
+	return false;
+}
+
+async function readWindowGroups(windowId) {
+	let windowGroups = await browser.sessions.getWindowValue(windowId, 'groups');
+	if (windowGroups || !(await hasGroupedTabs(windowId))) return windowGroups;
+
+	for (let delay = 50, waited = 0; !windowGroups && waited < 3000; waited += delay, delay = Math.min(delay * 2, 500)) {
+		await sleep(delay);
+		windowGroups = await browser.sessions.getWindowValue(windowId, 'groups');
+	}
+	if (!windowGroups) {
+		console.warn(`Panorama View: no saved groups for window ${windowId}, recreating them from its tabs`);
+	}
+	return windowGroups;
+}
+
+
 export async function initialize() {
 	const windows = await browser.windows.getAll({});
 
-	for (const window of windows) {
-		let windowGroups = await browser.sessions.getWindowValue(window.id, 'groups');
+	const windowsGroups = await Promise.all(windows.map(window => readWindowGroups(window.id)));
+
+	for (const [i, window] of windows.entries()) {
+		let windowGroups = windowsGroups[i];
 
 		readyWindows.add(window.id);
 		windowsReady.set(window.id, Promise.resolve());
@@ -310,6 +344,60 @@ export async function create(info = {}, currentWindowId, options = {}) {
 	return sanitizeGroup(group);
 }
 
+// Recreates a group that a tab still belongs to but Panorama View has no data
+// for (lost or not restored session data). It keeps its ID so the group's tabs
+// stay together; its title comes from the tab's native group if there is one.
+// Returns the group, which may be in another window if it already existed.
+export async function recover(groupId, windowId, nativeGroupId) {
+	if (!isGroupId(groupId)) return undefined;
+
+	// e.g. "Undo close tab" on a tab of a group the user removed
+	if (removedGroupIds.has(groupId)) return undefined;
+
+	const existing = await query({id: groupId});
+	if (existing.length > 0) return existing[0];
+
+	let info = {};
+	if (nativeGroupId != undefined && nativeGroupId != -1 && native.isAvailable()) {
+		info = await browser.tabGroups.get(nativeGroupId).catch(error => undefined) || {};
+	}
+
+	let unlock = await groupLock.lock();
+
+	let group = groups.find(group => group.id == groupId);
+	if (group) {
+		await unlock();
+		return sanitizeGroup(group);
+	}
+
+	group = {
+		color:          native.COLORS.includes(info.color) ? info.color : native.colorFor(groupId),
+		cookieStoreId:  'firefox-default',
+		id:             groupId,
+		sessionStorage: {},
+		title:          info.title || browser.i18n.getMessage('recoveredGroupName') || 'Recovered group',
+		windowId:       windowId,
+
+		lastAccessed: Date.now(), // temporary
+	};
+
+	if (groupId > groupUuid) {
+		groupUuid = groupId;
+	}
+
+	groups.push(group);
+	await saveGroups();
+
+	await unlock();
+
+	native.schedule(windowId);
+
+	const sending = browser.runtime.sendMessage({event: 'browser.tabGroups.onCreated', group: sanitizeGroup(group)});
+	      sending.catch(error => {});
+
+	return sanitizeGroup(group);
+}
+
 export async function get(groupId) {
 	let unlock = await groupLock.lock();
 	const group = groups.find(group => group.id == groupId);
@@ -381,6 +469,7 @@ export async function remove(groupId) {
 	unlock = await groupLock.lock();
 
 	groups = groups.filter(_group => _group.id != group.id);
+	removedGroupIds.add(group.id);
 	await saveGroups();
 
 	const windowGroups = groups.find(_group => _group.windowId == group.windowId);
