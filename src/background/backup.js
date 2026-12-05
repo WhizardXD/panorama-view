@@ -2,14 +2,16 @@
 'use strict';
 
 import {addon} from './addon.js';
+import {originalOf, placeholderTarget, placeholderUrl} from '/common/placeholder.js';
 
 
 export async function create(appId) {
 
 	let makeTabData = (tab) => {
+		const original = originalOf(tab); // never store a placeholder
 		return {
-			url:           tab.url,
-			title:         tab.title,
+			url:           original.url,
+			title:         original.title,
 			cookieStoreId: tab.cookieStoreId
 		};
 	};
@@ -121,13 +123,20 @@ async function containerExists(cookieStoreId) {
 }
 
 // creates a single tab, never throws; returns the tab or undefined
-async function restoreTab(_tab, windowId, tabGroupId, containers) {
+// index: position in the window; tabs are created one after another and Firefox may
+// otherwise insert them next to the active tab (reversing the order)
+async function restoreTab(_tab, windowId, tabGroupId, containers, index) {
 
-	const url = restorableUrl(_tab.url);
+	let url = restorableUrl(_tab.url);
 
 	if (!url) {
-		console.log('Panorama View: skipped tab that can not be restored', _tab.url);
-		return undefined;
+		// file:, about: etc. can't be opened by add-ons: show the address on a page instead (#121)
+		const target = placeholderTarget(_tab.url);
+		if (!target) {
+			console.log('Panorama View: skipped tab that can not be restored', _tab.url);
+			return undefined;
+		}
+		url = placeholderUrl(browser.runtime.getURL('/'), target, _tab.title);
 	}
 
 	const pinned = tabGroupId == -1;
@@ -136,7 +145,8 @@ async function restoreTab(_tab, windowId, tabGroupId, containers) {
 		url:      url,
 		active:   false,
 		pinned:   pinned,
-		windowId: windowId
+		windowId: windowId,
+		index:    index
 	};
 
 	if (_tab.cookieStoreId && _tab.cookieStoreId != 'firefox-default') {
@@ -196,8 +206,12 @@ export async function open(backup) {
 				const window = await browser.windows.create({});
 				const firstTabId = window.tabs[0].id;
 
+				// next position, after the new window's blank tab (removed at the end, which activates the first
+				// restored tab); only advances when a tab was really created
+				let index = 1;
+
 				for (const tab of (_window.pinnedTabs || [])) {
-					await restoreTab(tab, window.id, -1, containers);
+					if (await restoreTab(tab, window.id, -1, containers, index)) index++;
 				}
 
 				let z = 0;
@@ -213,7 +227,7 @@ export async function open(backup) {
 					z++;
 
 					for (const tab of (_tabGroup.tabs || [])) {
-						await restoreTab(tab, window.id, tabGroup.id, containers);
+						if (await restoreTab(tab, window.id, tabGroup.id, containers, index)) index++;
 					}
 				}
 

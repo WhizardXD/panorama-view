@@ -16,13 +16,15 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 // setTabValueDelay: ms before a sessions.setTabValue write becomes visible (a busy session store)
-export function makeBrowser({nativeGroups = true, setTabValueDelay = 0} = {}) {
+// insertAfterCurrent: tabs.create without an index opens right after the active tab (browser.tabs.insertAfterCurrent)
+export function makeBrowser({nativeGroups = true, setTabValueDelay = 0, insertAfterCurrent = false} = {}) {
 	let nextTabId = 1, nextWinId = 1, nextGroupId = 100;
 	const tabs = [];          // ordered: per window by index
 	const windows = new Map(); // id -> {id}
 	const groups = new Map();  // native groups id -> {id, windowId, title, color, collapsed}
 	const tabValues = new Map(), winValues = new Map();
 	const storage = {};
+	const badge = {text: '', color: undefined, windows: new Map()};
 	const containers = new Map(); // cookieStoreId -> {cookieStoreId, name}
 	const log = [];
 	const closedWindows = []; // windows Firefox closed because their last visible tab closed
@@ -67,7 +69,7 @@ export function makeBrowser({nativeGroups = true, setTabValueDelay = 0} = {}) {
 	}
 
 	const b = {
-		_closedWindows: closedWindows, _log: log, _tabs: tabs, _windows: windows, _groups: groups, _tabValues: tabValues, _winValues: winValues, _storage: storage,
+		_closedWindows: closedWindows, _log: log, _tabs: tabs, _windows: windows, _groups: groups, _tabValues: tabValues, _winValues: winValues, _storage: storage, _badge: badge,
 		runtime: {
 			id: '{60e27487-c779-464c-8698-ad481b718d5f}',
 			getURL: (p) => 'moz-extension://x/' + p.replace(/^\//, ''),
@@ -94,6 +96,11 @@ export function makeBrowser({nativeGroups = true, setTabValueDelay = 0} = {}) {
 				const o = {id, incognito: !!windows.get(id).incognito};
 				if (q.populate) o.tabs = winTabs(id).map(pub);
 				return o;
+			},
+			update: async (id, info) => {
+				if (!windows.has(id)) throw Error('Invalid window ID: ' + id);
+				if ('titlePreface' in info) { windows.get(id).titlePreface = info.titlePreface; log.push(['windowUpdate', id, info.titlePreface]); }
+				return {id};
 			},
 			create: async () => { const w = b._addWindow(); await sleep(5); /* onCreated fires before create resolves */ return {id: w, tabs: winTabs(w).map(pub)}; },
 			onCreated: ev(), onRemoved: ev(),
@@ -124,7 +131,12 @@ export function makeBrowser({nativeGroups = true, setTabValueDelay = 0} = {}) {
 					if (!tabs.find(x => x.id == info.openerTabId && x.windowId == w)) throw Error('Invalid openerTabId');
 					t.openerTabId = info.openerTabId;
 				}
-				tabs.push(t); reindex();
+				const wt = winTabs(w), act = wt.find(x => x.active);
+				if (info.index != undefined && info.index >= 0 && info.index < wt.length) tabs.splice(tabs.indexOf(wt[info.index]), 0, t);
+				else if (info.index == undefined && insertAfterCurrent && act) tabs.splice(tabs.indexOf(act) + 1, 0, t);
+				else if (wt.length) tabs.splice(tabs.indexOf(wt[wt.length - 1]) + 1, 0, t);
+				else tabs.push(t);
+				reindex();
 				if (info.active) { for (const x of winTabs(w)) x.active = false; t.active = true; }
 				b.tabs.onCreated.fire(pub(t));
 				if (info.active) b.tabs.onActivated.fire({tabId: t.id, windowId: w});
@@ -212,7 +224,11 @@ export function makeBrowser({nativeGroups = true, setTabValueDelay = 0} = {}) {
 		},
 		menus: {create: () => {}, onClicked: ev(), onShown: ev(), onHidden: ev()},
 		commands: {onCommand: ev()},
-		browserAction: {onClicked: ev()},
+		browserAction: {
+			onClicked: ev(),
+			setBadgeText: async ({text, windowId}) => { if (windowId == undefined) badge.text = text; else badge.windows.set(windowId, text); },
+			setBadgeBackgroundColor: async ({color}) => { badge.color = color; },
+		},
 	};
 
 	if (nativeGroups) {

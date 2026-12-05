@@ -5,6 +5,10 @@
 	position: relative
 }
 
+body.hide-new-tab-tiles .newtab {
+	display: none;
+}
+
 .tab {
 	padding: calc(4px * var(--pv-scale));
 

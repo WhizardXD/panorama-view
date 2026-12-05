@@ -71,6 +71,14 @@ export function create(group) {
 		event.stopPropagation();
 	}, false);
 
+	// with the new tab tile hidden, double click on empty space in the group opens a new tab
+	tabs.addEventListener('dblclick', async function(event) {
+		if (options.hideNewTabTiles && event.target == tabs) {
+			event.stopPropagation();
+			await browser.tabs.create({active: true, groupId: group.id});
+		}
+	}, false);
+
 	newtab.addEventListener('click', async function(event) {
 		event.stopPropagation();
 		await browser.tabs.create({active: true, groupId: group.id});
@@ -249,16 +257,20 @@ export function fitTabsInGroup(tabGroupNode) {
 
 	const tabsNode   = tabGroupNode.querySelector('.tabs');
 	const tabNodes = tabsNode.childNodes;
+	// the "+" tile takes no room when hidden (at least 1, so an empty group doesn't scroll)
+	const tabCount = Math.max(1, tabNodes.length - (options.hideNewTabTiles ? 1 : 0));
 
 	tabGroupNode.querySelector('.tab_count').textContent = tabNodes.length - 1;
 
 	// fit
-	const rect = tabsNode.getBoundingClientRect();
+	// clientWidth/clientHeight exclude the scrollbar (its space is reserved by
+	// scrollbar-gutter), so a scrollbar appearing doesn't change the fit
+	const rect = {width: tabsNode.clientWidth, height: tabsNode.clientHeight};
 
 	const fit = tileLayout({
 		width:    rect.width,
 		height:   rect.height,
-		amount:   tabNodes.length,
+		amount:   tabCount,
 		ratio:    window.innerHeight / window.innerWidth,
 		scale:    options.scale,
 		listView: options.listView,

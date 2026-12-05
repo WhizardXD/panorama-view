@@ -63,3 +63,11 @@ input[type="number"] {
 	margin: 0.25em 0;
 	line-height: 2em;
 }
+
+#customCSS {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	font-family: monospace;
+	resize: vertical;
+}

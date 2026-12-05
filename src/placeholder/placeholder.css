@@ -1,0 +1,36 @@
+
+body.light {
+	--color-group: #ffffff;
+	--color-group-text: #111111;
+}
+
+body.dark {
+	--color-group: #23222b;
+	--color-group-text: #bfbfc9;
+}
+
+body {
+	background-color: var(--color-group);
+	color: var(--color-group-text);
+	font: message-box;
+}
+
+main {
+	max-width: 50em;
+	margin: 3em auto;
+	padding: 0 1em;
+}
+
+h2 {
+	word-break: break-word;
+}
+
+#url {
+	font-family: monospace;
+	word-break: break-all;
+	user-select: all;
+}
+
+#explanation {
+	opacity: 0.75;
+}

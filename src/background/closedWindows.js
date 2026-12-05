@@ -14,6 +14,7 @@ import * as tabGroups from './addon.tabGroups.js'
 import * as backup    from './backup.js'
 
 import Mutex from '/common/mutex.js'
+import {originalOf} from '/common/placeholder.js'
 
 export const MAX_CLOSED_WINDOWS = 10;
 const SNAPSHOT_DELAY    = 2000;  // ms after the last change
@@ -102,9 +103,10 @@ async function snapshot(windowId) {
 	if (groups.length == 0) return;
 
 	const makeTabData = (tab) => {
+		const original = originalOf(tab); // never store a placeholder
 		return {
-			url:           tab.url,
-			title:         tab.title,
+			url:           original.url,
+			title:         original.title,
 			cookieStoreId: tab.cookieStoreId
 		};
 	};

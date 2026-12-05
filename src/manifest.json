@@ -2,7 +2,7 @@
 	"manifest_version": 2,
 	"name": "Panorama View",
 	"description": "Easily group and organize tabs visually",
-	"version": "0.10.6",
+	"version": "0.10.7",
 	"icons": {
 		"16": "gfx/logo/logo-16.png",
 		"24": "gfx/logo/logo-24.png",
@@ -58,15 +58,15 @@
 
 	"browser_action": {
 		"browser_style": true,
-		"default_icon": "gfx/icon.svg",
+		"default_icon": "gfx/icon-dark.svg",
 		"theme_icons": [{
-			"light": "gfx/icon.svg",
-			"dark": "gfx/icon.svg",
+			"light": "gfx/icon-light.svg",
+			"dark": "gfx/icon-dark.svg",
 			"size": 16
 		},
 		{
-			"light": "gfx/icon.svg",
-			"dark": "gfx/icon.svg",
+			"light": "gfx/icon-light.svg",
+			"dark": "gfx/icon-dark.svg",
 			"size": 32
 		}]
 	},

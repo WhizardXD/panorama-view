@@ -37,7 +37,10 @@ export const scenarios = {
 		assert.ok(w, 'window created');
 		const urls = b._tabs.filter(x => x.windowId == w).map(x => x.url);
 		console.log(urls);
-		assert.deepEqual(urls.sort(), ['https://ok1.example/', 'https://ok2.example/', 'https://ok3.example/', 'https://pin.example/', 'https://reader.example/article'].sort());
+		// addresses add-ons can't open get a placeholder page (#121), data: and javascript: are skipped
+		const plain = urls.filter(u => !u.startsWith('moz-extension:'));
+		assert.deepEqual(plain.sort(), ['https://ok1.example/', 'https://ok2.example/', 'https://ok3.example/', 'https://pin.example/', 'https://reader.example/article'].sort());
+		assert.equal(urls.length - plain.length, 5, 'placeholders for about:preferences, about:config, file:, chrome:, view-source:');
 		const groups = groupsOf(w);
 		assert.equal(groups.length, 2);
 		assert.equal(pv(tabOf(w, 'https://ok1.example/').id), groups[0].id);
@@ -46,9 +49,11 @@ export const scenarios = {
 		assert.equal(tabOf(w, 'https://ok1.example/').title, 'One');
 		// pinned via the tab's own ID, and only that tab
 		const pinned = b._tabs.filter(x => x.windowId == w && x.pinned);
-		assert.deepEqual(pinned.map(x => x.url), ['https://pin.example/']);
-		assert.equal(pv(pinned[0].id), -1);
-		assert.equal(b._tabs.filter(x => x.pinned).length, 1, 'no other tab pinned');
+		assert.equal(pinned.length, 2);
+		assert.ok(pinned.some(x => x.url == 'https://pin.example/'));
+		assert.ok(pinned.some(x => x.url.includes('placeholder.html?url=about%3Apreferences')), 'pinned placeholder (#121)');
+		for (const x of pinned) assert.equal(pv(x.id), -1);
+		assert.equal(b._tabs.filter(x => x.pinned).length, 2, 'no other tab pinned');
 	},
 
 	async missingContainer() {

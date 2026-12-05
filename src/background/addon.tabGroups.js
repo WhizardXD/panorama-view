@@ -5,6 +5,8 @@ import * as core from './core.js'
 import * as addon_tabs from './addon.tabs.js'
 import * as backup from './backup.js'
 import * as native from './native.js'
+import * as windowTitle from './windowTitle.js'
+import * as badge from './badge.js'
 import * as closedWindows from './closedWindows.js'
 
 import Mutex from '/common/mutex.js'
@@ -73,6 +75,7 @@ export async function setActiveId(windowId, groupId) {
 	await unlock();
 	await browser.sessions.setWindowValue(windowId, 'activeGroup', groupId);
 	native.schedule(windowId); // expand/collapse native groups
+	windowTitle.schedule(windowId);
 }
 
 export async function getActiveId(windowId) {
@@ -163,6 +166,7 @@ export function windowReady(windowId) {
 			}).finally(() => {
 				loadingWindows.delete(windowId);
 				if (windowsReady.has(windowId)) readyWindows.add(windowId);
+				badge.schedule(windowId);
 			}));
 		}
 	}
@@ -246,6 +250,7 @@ async function loadWindow(windowId) {
 
 	loadingWindows.delete(windowId);
 	readyWindows.add(windowId);
+	badge.schedule(windowId);
 
 	await saveGroups();
 
@@ -270,6 +275,7 @@ async function loadWindow(windowId) {
 
 	await core.toggleVisibleTabs(windowId, activeGroupId);
 	native.schedule(windowId);
+	badge.schedule(windowId);
 }
 
 
@@ -333,6 +339,7 @@ export async function create(info = {}, currentWindowId, options = {}) {
 	if (!options.fromNative) {
 		native.groupChanged(group.id, group.windowId);
 	}
+	badge.schedule(group.windowId);
 
 	if (info.hasOwnProperty('populate') && info.populate == true) {
 		addon_tabs.create({groupId: group.id, windowId: group.windowId});
@@ -391,6 +398,7 @@ export async function recover(groupId, windowId, nativeGroupId) {
 	await unlock();
 
 	native.schedule(windowId);
+	badge.schedule(windowId);
 
 	const sending = browser.runtime.sendMessage({event: 'browser.tabGroups.onCreated', group: sanitizeGroup(group)});
 	      sending.catch(error => {});
@@ -477,6 +485,7 @@ export async function remove(groupId) {
 	await unlock();
 
 	native.groupRemoved(groupId, group.windowId);
+	badge.schedule(group.windowId);
 
 	const sending = browser.runtime.sendMessage({event: 'browser.tabGroups.onRemoved', groupId: groupId, removeInfo: {windowId: group.windowId}});
 	      sending.catch(error => {});
@@ -522,6 +531,8 @@ export async function update(groupId, info = {}, options = {}) {
 	if (!options.fromNative && (info.hasOwnProperty('title') || info.hasOwnProperty('color'))) {
 		native.groupChanged(group.id, group.windowId);
 	}
+
+	if (info.hasOwnProperty('title')) windowTitle.schedule(group.windowId);
 
 	const sending = browser.runtime.sendMessage({event: 'browser.tabGroups.onUpdated', group: sanitizeGroup(group)});
 	      sending.catch(error => {});

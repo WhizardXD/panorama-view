@@ -11,6 +11,9 @@ import * as backup from './backup.js'
 import {migrate} from './migrate.js'
 
 import * as native from './native.js'
+import * as badge  from './badge.js'
+
+import * as windowTitle from './windowTitle.js'
 
 
 
@@ -110,8 +113,14 @@ async function init() {
 	await setupWindows();
 	await salvageGrouplessTabs();
 
+	// active group name in the window title (option)
+	await windowTitle.initialize();
+
 	// mirror groups to Firefox's native tab groups
 	await native.start();
+
+	// group count on the toolbar button
+	await badge.start();
 
 	// auto backup
 	backup.start({atStartup: true});

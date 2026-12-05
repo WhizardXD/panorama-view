@@ -15,6 +15,14 @@ export function normalizeScale(percent) {
 	return Math.min(SCALE_MAX, Math.max(SCALE_MIN, scale));
 }
 
+// Height of one row in list view at 100%: 22px content + 4px padding on each side
+export const LIST_ROW_HEIGHT = 30;
+
+// True if `amount` rows of list view don't fit into `height` px
+export function listOverflows(amount, height, scale = 1) {
+	return amount * LIST_ROW_HEIGHT * scale > height;
+}
+
 function getFit(param) {
 
 	let w = 0;
@@ -100,5 +108,8 @@ export function tileLayout({width, height, amount, ratio, scale = 1, listView = 
 		size = 'list';
 	}
 
-	return {width: w, height: h, margin, size, scroll: !fit.fits};
+	// list rows have a fixed height, so they can overflow even when the square fit succeeded
+	const scroll = !fit.fits || (size == 'list' && listOverflows(amount, height, scale));
+
+	return {width: w, height: h, margin, size, scroll};
 }

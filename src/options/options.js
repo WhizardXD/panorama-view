@@ -155,6 +155,48 @@ document.addEventListener('DOMContentLoaded', async() => {
 	});
 	// ----
 
+	// active group name in the window title (handled by the background page)
+	const windowTitle = document.getElementById('windowTitle');
+
+	windowTitle.checked = !!storage.windowTitle;
+
+	windowTitle.addEventListener('change', async(e) => {
+		await browser.storage.local.set({windowTitle: e.target.checked});
+	});
+	// ----
+
+	// group count badge on the toolbar button
+	const badge = document.getElementById('badge');
+
+	badge.checked = storage.badge === true;
+
+	badge.addEventListener('change', async(e) => {
+		await browser.storage.local.set({badge: e.target.checked});
+	});
+	// ----
+
+	// custom css
+	const customCSS = document.getElementById('customCSS');
+
+	customCSS.value = storage.customCSS || '';
+
+	customCSS.addEventListener('change', async(e) => {
+		await browser.storage.local.set({customCSS: e.target.value});
+		browser.runtime.sendMessage({event: 'addon.options.onUpdated', data: {customCSS: e.target.value}});
+	});
+	// ----
+
+	// hide new tab tiles
+	const hideNewTabTiles = document.getElementById('hideNewTabTiles');
+
+	hideNewTabTiles.checked = storage.hideNewTabTiles === true;
+
+	hideNewTabTiles.addEventListener('change', async(e) => {
+		await browser.storage.local.set({hideNewTabTiles: e.target.checked});
+		browser.runtime.sendMessage({event: 'addon.options.onUpdated', data: {hideNewTabTiles: e.target.checked}});
+	});
+	// ----
+
 	// tab bar mode (needs Firefox's native tab groups)
 	const tabBarMode = document.getElementById('tabBarMode');
 

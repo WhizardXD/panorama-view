@@ -17,10 +17,25 @@ export let viewTabId    = undefined;
 
 let viewLastAccessed = 0;
 
+function applyCustomCSS(css) {
+	let style = document.getElementById('custom-css');
+	if (!css) {
+		if (style) { style.remove(); }
+		return;
+	}
+	if (!style) {
+		style = document.createElement('style');
+		style.id = 'custom-css';
+	}
+	style.textContent = css;
+	document.head.appendChild(style); // (re)append so it stays last
+}
+
 export let options = {
 	themeOverride: false,
 	listView:      false,
-	scale:         1 // "Size" option as a factor
+	scale:         1, // "Size" option as a factor
+	hideNewTabTiles: false
 };
 
 // the CSS sizes are multiplied by --pv-scale
@@ -49,9 +64,14 @@ document.addEventListener('DOMContentLoaded', async() => {
 	if (storage.hasOwnProperty('viewScale')) {
 		setScale(storage.viewScale);
 	}
+	if (storage.hasOwnProperty('hideNewTabTiles')) {
+		options.hideNewTabTiles = storage.hideNewTabTiles;
+	}
+	document.body.classList.toggle('hide-new-tab-tiles', options.hideNewTabTiles);
 	// ----
 
 	theme.set(options.themeOverride);
+	applyCustomCSS(storage.customCSS);
 
 	await initializeTabGroupNodes();
 	await initializeTabNodes();
@@ -95,12 +115,20 @@ document.addEventListener('DOMContentLoaded', async() => {
 					options.themeOverride = message.data.themeOverride;
 					theme.set(options.themeOverride);
 				}
+				if (message.data.hasOwnProperty('customCSS')) {
+					applyCustomCSS(message.data.customCSS);
+				}
 				if (message.data.hasOwnProperty('listView')) {
 					options.listView = message.data.listView;
 					html.groups.fitTabs();
 				}
 				if (message.data.hasOwnProperty('viewScale')) {
 					setScale(message.data.viewScale);
+					html.groups.fitTabs();
+				}
+				if (message.data.hasOwnProperty('hideNewTabTiles')) {
+					options.hideNewTabTiles = message.data.hideNewTabTiles;
+					document.body.classList.toggle('hide-new-tab-tiles', options.hideNewTabTiles);
 					html.groups.fitTabs();
 				}
 				break;

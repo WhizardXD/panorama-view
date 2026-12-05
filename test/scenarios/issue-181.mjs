@@ -37,7 +37,8 @@ function oldLayout({width, height, amount, ratio, listView}) {
 	if (w < 56) size = 'small';
 	if (w < 32) size = 'tiny';
 	if (w < 24 && listView == true) size = 'list';
-	return {width: w, height: h, size, scroll: !fit.fits};
+	// plus #144: list rows (30px) that overflow scroll too
+	return {width: w, height: h, size, scroll: !fit.fits || (size == 'list' && amount * 30 > height)};
 }
 
 // a spread of group sizes, tab counts and window shapes

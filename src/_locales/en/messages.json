@@ -52,6 +52,21 @@
 	"optionListView": {
 		"message": "List view for tiny tabs"
 	},
+	"optionWindowTitle": {
+		"message": "Show the active group's name in the window title"
+	},
+	"optionBadge": {
+		"message": "Show the number of groups on the toolbar button"
+	},
+	"optionCustomCSS": {
+		"message": "Custom CSS"
+	},
+	"optionCustomCSSDescription": {
+		"message": "Applied to the Panorama View page."
+	},
+	"optionHideNewTabTiles": {
+		"message": "Hide the \"+\" new tab tiles (double-click empty space in a group to open a new tab)"
+	},
 	"optionTabBarMode": {
 		"message": "Inactive groups in the tab bar"
 	},
@@ -136,5 +151,15 @@
 	},
 	"pvCloseGroupConfirmation": {
 		"message": "Close the $1 $1{tab, tabs} in this Group?"
+	},
+
+	"placeholderExplanation": {
+		"message": "Firefox does not let add-ons open this kind of address. Copy the link and paste it into the address bar to open it."
+	},
+	"placeholderCopy": {
+		"message": "Copy link"
+	},
+	"placeholderCopied": {
+		"message": "Copied"
 	}
 }

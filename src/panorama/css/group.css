@@ -115,6 +115,7 @@
 
 	overflow-y: hidden;
 	scrollbar-width: thin;
+	scrollbar-gutter: stable;
 
 	display: flex;
 	flex-wrap: wrap;
