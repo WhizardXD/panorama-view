@@ -46,6 +46,18 @@
 	"optionListView": {
 		"message": "小さなタブの一覧表示"
 	},
+	"optionTabBarMode": {
+		"message": "タブバーの非アクティブなグループ"
+	},
+	"optionTabBarModeHide": {
+		"message": "タブを隠す"
+	},
+	"optionTabBarModeCollapse": {
+		"message": "折りたたまれたタブグループとして表示"
+	},
+	"optionTabBarModeUnavailable": {
+		"message": "Firefox 139 以降が必要です"
+	},
 
 	"optionBackup": {
 		"message": "バックアップ"

@@ -23,6 +23,16 @@ export async function groupCreated(group) {
 }
 
 
+export function groupUpdated(group) {
+	if (core.viewWindowId == group.windowId) {
+		const groupNode = html.groups.get(group.id);
+		if (groupNode) {
+			html.groups.update(groupNode, group);
+		}
+	}
+}
+
+
 export async function groupRemoved(tabGroupId, removeInfo) {
 	if (core.viewWindowId == removeInfo.windowId) {
 		const groupNode = await html.groups.get(tabGroupId);
@@ -63,9 +73,19 @@ export async function tabRemoved(tabId, removeInfo) {
 export async function tabUpdated(tabId, changeInfo, tab) {
 
 	const tabNode = html.tabs.get(tabId);
+	if (!tabNode) return;
 
 	if (core.viewWindowId == tab.windowId){
 		html.tabs.update(tabNode, tab);
+	}
+
+	// moved to another group from the tab strip
+	if (changeInfo.groupId != undefined && changeInfo.pinned == undefined) {
+		if (core.viewWindowId == tab.windowId && html.groups.get(tab.groupId)) {
+			await html.tabs.insert(tabNode, tab);
+			html.groups.fitTabs();
+		}
+		return;
 	}
 
 	if (changeInfo.pinned != undefined) {

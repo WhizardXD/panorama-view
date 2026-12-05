@@ -2,7 +2,7 @@
 	"manifest_version": 2,
 	"name": "Panorama View",
 	"description": "Easily group and organize tabs visually",
-	"version": "0.9.11",
+	"version": "0.10.0",
 	"icons": {
 		"16": "gfx/logo/logo-16.png",
 		"24": "gfx/logo/logo-24.png",
@@ -83,6 +83,7 @@
 		"cookies",
 		"tabs",
 		"tabHide",
+		"tabGroups",
 		"storage",
 		"sessions",
 		"contextualIdentities",

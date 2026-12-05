@@ -2,6 +2,7 @@
 'use strict';
 
 import {html}  from './html.js'
+import {tabGroups} from '/common/panorama-api.js'
 
 
 let selectedTabs = [];
@@ -31,7 +32,7 @@ export async function viewDrop(e) {
 	e.stopPropagation();
 
 	const currentWindowId = (await browser.windows.getCurrent()).id;
-	const tabGroup = await browser.tabGroups.create({windowId: currentWindowId});
+	const tabGroup = await tabGroups.create({windowId: currentWindowId});
 
 	// move the tab node
 	const groupNode = html.groups.get(tabGroup.id);

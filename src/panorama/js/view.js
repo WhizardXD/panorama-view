@@ -1,7 +1,7 @@
 
 'use strict';
 
-import '/common/tabGroups-polyfill.js'
+import {tabGroups} from '/common/panorama-api.js'
 
 import {html}  from './html.js'
 
@@ -45,13 +45,13 @@ document.addEventListener('DOMContentLoaded', async() => {
 	// view events
 	document.getElementById('groups').addEventListener('dblclick', (event) => {
 		if (event.target == document.getElementById('groups')) {
-			browser.tabGroups.create();
+			tabGroups.create();
 		}
 	}, false);
 
 	document.getElementById('groups').addEventListener('auxclick', (event) => {
 		if (event.target == document.getElementById('groups') && event.button == 1) {
-			browser.tabGroups.create();
+			tabGroups.create();
 		}
 	}, false);
 
@@ -120,8 +120,9 @@ document.addEventListener('DOMContentLoaded', async() => {
 	// ----
 
 	// tab group events
-	browser.tabGroups.onCreated.addListener(events.groupCreated);
-	browser.tabGroups.onRemoved.addListener(events.groupRemoved);
+	tabGroups.onCreated.addListener(events.groupCreated);
+	tabGroups.onRemoved.addListener(events.groupRemoved);
+	tabGroups.onUpdated.addListener(events.groupUpdated);
 	// ----
 
 	// tab events
@@ -154,7 +155,7 @@ document.addEventListener('DOMContentLoaded', async() => {
 
 async function initializeTabGroupNodes() {
 
-	const groups = await browser.tabGroups.query({windowId: viewWindowId});
+	const groups = await tabGroups.query({windowId: viewWindowId});
 
 	await Promise.all(groups.map(async(group) => {
 		const tabGroupNode = html.groups.create(group);

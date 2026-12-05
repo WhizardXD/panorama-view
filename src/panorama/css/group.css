@@ -208,3 +208,29 @@
 
 	cursor: nwse-resize;
 }
+
+/* group color, matching Firefox's native tab group colors */
+.group[data-color]:not([data-color=""])::after {
+	content: '';
+
+	position: absolute;
+	top: 4px;
+	left: 12px;
+	right: 12px;
+	height: 3px;
+
+	border-radius: 0 0 3px 3px;
+
+	background-color: var(--group-accent);
+
+	pointer-events: none;
+}
+.group[data-color="blue"]   { --group-accent: #0060df; }
+.group[data-color="red"]    { --group-accent: #e22850; }
+.group[data-color="yellow"] { --group-accent: #ffa436; }
+.group[data-color="green"]  { --group-accent: #2ac3a2; }
+.group[data-color="purple"] { --group-accent: #9059ff; }
+.group[data-color="cyan"]   { --group-accent: #00b3f4; }
+.group[data-color="orange"] { --group-accent: #ff7139; }
+.group[data-color="pink"]   { --group-accent: #ff4aa2; }
+.group[data-color="grey"]   { --group-accent: #8f8f9d; }

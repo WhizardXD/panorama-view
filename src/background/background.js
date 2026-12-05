@@ -10,6 +10,8 @@ import * as backup from './backup.js'
 
 import {migrate} from './migrate.js'
 
+import * as native from './native.js'
+
 
 
 // make sure each window has a group
@@ -64,6 +66,9 @@ async function init() {
 
 	await setupWindows();
 	await salvageGrouplessTabs();
+
+	// mirror groups to Firefox's native tab groups
+	await native.start();
 
 	// auto bakup
 	backup.start();

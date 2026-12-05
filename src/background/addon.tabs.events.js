@@ -63,7 +63,7 @@ async function attached(tabId, attachInfo) {
 	const panoramaViewTab = await core.getPanoramaViewTab();
 
 	if (panoramaViewTab && panoramaViewTab.active) {
-		browser.tabs.hide(tabId);
+		core.hideTabs(tabId);
 	}
 
 	const tabGroupId = await addon.tabs.getGroupId(tabId);
@@ -96,6 +96,14 @@ async function attached(tabId, attachInfo) {
 
 async function updated(tabId, changeInfo, tab) {
 
+	// changeInfo.groupId is a native tab group ID, not a Panorama View group ID;
+	// native group changes are handled in native.js
+	if (changeInfo.hasOwnProperty('groupId')) {
+		changeInfo = Object.assign({}, changeInfo);
+		delete changeInfo.groupId;
+		if (Object.keys(changeInfo).length == 0) return;
+	}
+
 	tab.groupId = undefined;
 
 	if (changeInfo.hasOwnProperty('pinned')) {
@@ -109,7 +117,7 @@ async function updated(tabId, changeInfo, tab) {
 			const panoramaViewTab = await core.getPanoramaViewTab();
 
 			if (panoramaViewTab && panoramaViewTab.active) {
-				browser.tabs.hide(tabId);
+				core.hideTabs(tabId);
 			}
 		}
 	}

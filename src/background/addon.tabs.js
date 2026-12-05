@@ -1,12 +1,15 @@
 
 'use strict';
 
+import * as native from './native.js'
+
 function sleep(ms) {
 	return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-export function setGroupId(tabId, groupId) {
-	return browser.sessions.setTabValue(tabId, 'groupId', groupId);
+export async function setGroupId(tabId, groupId) {
+	await browser.sessions.setTabValue(tabId, 'groupId', groupId);
+	native.tabChanged(tabId);
 }
 
 export function getGroupId(tabId) {

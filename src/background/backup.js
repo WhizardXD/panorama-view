@@ -51,6 +51,7 @@ export async function create(appId) {
 
 			let tabGroup = {
 				title: group.title,
+				color: group.color,
 				rect:  {x: rect.x, y: rect.y, w: rect.w, h: rect.h},
 				tabs:  []
 			}
@@ -122,6 +123,7 @@ export async function open(backup) {
 			const tabGroup = await addon.tabGroups.create({
 				windowId:     window.id,
 				title:        _tabGroup.title,
+				color:        _tabGroup.color,
 				lastAccessed: z
 			});
 			await addon.tabGroups.setGroupValue(tabGroup.id, 'rect', _tabGroup.rect, browser.runtime.id);

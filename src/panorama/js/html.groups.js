@@ -2,6 +2,7 @@
 'use strict';
 
 import {newElement} from '/common/html.js'
+import {tabGroups} from '/common/panorama-api.js'
 import * as plurals from '/common/plurals.js'
 
 import * as drag from './view.drag.js'
@@ -40,6 +41,8 @@ export function create(group) {
 	const node   = newElement('div', {class: 'group', 'data-id': group.id}, [resize, header, tabs]);
 	// ----
 
+	setColor(node, group.color);
+
 	close.addEventListener('click', function(event) {
 		event.stopPropagation();
 
@@ -57,7 +60,7 @@ export function create(group) {
 		}
 
 		if (closing) {
-			browser.tabGroups.remove(group.id).then((removedId) => {
+			tabGroups.remove(group.id).then((removedId) => {
 				if (removedId != undefined) node.remove();
 			});
 		}
@@ -110,7 +113,7 @@ export function create(group) {
 	input.addEventListener('blur', function(event) {
 		input.setSelectionRange(0, 0);
 
-		browser.tabGroups.update(group.id, {title: input.value});
+		tabGroups.update(group.id, {title: input.value});
 
 		header.addEventListener('mousedown', moveFunc, false);
 
@@ -199,6 +202,23 @@ export function get(tabGroupId) {
 	return document.querySelector(`.group[data-id="${tabGroupId}"]`);
 }
 
+// title or color changed (e.g. renamed in the tab strip)
+export function update(node, group) {
+	const name  = node.querySelector('.header .name');
+	const input = node.querySelector('.header input');
+
+	if (group.title != undefined && document.activeElement != input) {
+		name.textContent = group.title;
+		input.value      = group.title;
+	}
+	setColor(node, group.color);
+}
+
+function setColor(node, color) {
+	// matches the color names of Firefox's native tab groups
+	node.dataset.color = color || '';
+}
+
 export async function resize(node, rect) {
 	node.style.top    = (rect.y * 100) + '%';
 	node.style.left   = (rect.x * 100) + '%';
@@ -209,7 +229,7 @@ export async function resize(node, rect) {
 export async function stack(node, tabGroup) {
 	const tabGroupId = parseInt(node.dataset.id);
 
-	tabGroup = tabGroup || await browser.tabGroups.get(tabGroupId);
+	tabGroup = tabGroup || await tabGroups.get(tabGroupId);
 
 	node.style.zIndex = Math.floor(tabGroup.lastAccessed / 100).toString().substr(-9);
 }
@@ -404,7 +424,7 @@ async function groupTransform(group, node, top, right, bottom, left, elem) {
 			ly = y;
 			first = false;
 			browser.sessions.setGroupValue(group.id, 'rect', group.rect);
-			browser.tabGroups.update(group.id, {}).then(group => stack(node, group));
+			tabGroups.update(group.id, {}).then(group => stack(node, group));
 		}
 
 		rect.x = group.rect.x;

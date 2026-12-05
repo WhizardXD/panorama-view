@@ -4,6 +4,7 @@
 import * as core from './core.js'
 import * as addon_tabs from './addon.tabs.js'
 import * as backup from './backup.js'
+import * as native from './native.js'
 
 import Mutex from '/common/mutex.js'
 
@@ -32,6 +33,7 @@ async function saveGroups() {
 
 function sanitizeGroup(group) {
 	return {
+		color:         group.color,
 		cookieStoreId: group.cookieStoreId,
 		id:            group.id,
 		title:         group.title,
@@ -49,7 +51,8 @@ export async function setActiveId(windowId, groupId) {
 		return undefined;
 	}
 	await unlock();
-	return browser.sessions.setWindowValue(windowId, 'activeGroup', groupId);
+	await browser.sessions.setWindowValue(windowId, 'activeGroup', groupId);
+	native.schedule(windowId); // expand/collapse native groups
 }
 
 export async function getActiveId(windowId) {
@@ -89,14 +92,16 @@ function windowCreated(window) {
 	if (!backup.opening) {
 		create({}, window.id);
 	}
+	native.schedule(window.id);
 }
 
 
-export async function create(info = {}, currentWindowId) {
+export async function create(info = {}, currentWindowId, options = {}) {
 
 	info.windowId = info.windowId || currentWindowId;
 
 	const group = {
+		color:          native.COLORS.includes(info.color) ? info.color : native.colorFor(groupUuid),
 		cookieStoreId:  info.cookieStoreId || 'firefox-default',
 		id:             newGroupId(),
 		sessionStorage: {},
@@ -113,7 +118,13 @@ export async function create(info = {}, currentWindowId) {
 
 	await unlock();
 
-	await setActiveId(group.windowId, group.id);
+	if (options.activate !== false) {
+		await setActiveId(group.windowId, group.id);
+	}
+
+	if (!options.fromNative) {
+		native.groupChanged(group.id, group.windowId);
+	}
 
 	if (info.hasOwnProperty('populate') && info.populate == true) {
 		addon_tabs.create({groupId: group.id, windowId: group.windowId});
@@ -202,6 +213,8 @@ export async function remove(groupId) {
 
 	await unlock();
 
+	native.groupRemoved(groupId, group.windowId);
+
 	const sending = browser.runtime.sendMessage({event: 'browser.tabGroups.onRemoved', groupId: groupId, removeInfo: {windowId: group.windowId}});
 	      sending.catch(error => {});
 
@@ -213,7 +226,7 @@ export async function remove(groupId) {
 }
 
 
-export async function update(groupId, info = {}) {
+export async function update(groupId, info = {}, options = {}) {
 
 	let unlock = await groupLock.lock();
 
@@ -227,15 +240,25 @@ export async function update(groupId, info = {}) {
 		group.title = info.title;
 	}
 
+	if (info.hasOwnProperty('color') && native.COLORS.includes(info.color)) {
+		group.color = info.color;
+	}
+
 	if (info.hasOwnProperty('rect')) {
 		group.rect = info.rect;
 	}
 
-	group.lastAccessed = Date.now();
+	if (!options.fromNative) {
+		group.lastAccessed = Date.now();
+	}
 
 	await saveGroups();
 
 	await unlock();
+
+	if (!options.fromNative && (info.hasOwnProperty('title') || info.hasOwnProperty('color'))) {
+		native.groupChanged(group.id, group.windowId);
+	}
 
 	const sending = browser.runtime.sendMessage({event: 'browser.tabGroups.onUpdated', group: sanitizeGroup(group)});
 	      sending.catch(error => {});

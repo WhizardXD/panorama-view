@@ -134,6 +134,22 @@ document.addEventListener('DOMContentLoaded', async() => {
 	});
 	// ----
 
+	// tab bar mode (needs Firefox's native tab groups)
+	const tabBarMode = document.getElementById('tabBarMode');
+
+	tabBarMode.value = storage.tabBarMode || 'hide';
+
+	if (!browser.tabGroups || typeof browser.tabs.group != 'function') {
+		tabBarMode.value    = 'hide';
+		tabBarMode.disabled = true;
+		tabBarMode.title    = browser.i18n.getMessage('optionTabBarModeUnavailable');
+	}
+
+	tabBarMode.addEventListener('change', async(e) => {
+		await browser.storage.local.set({tabBarMode: e.target.value});
+	});
+	// ----
+
 	backup.createUI();
 
 	browser.tabs.onUpdated.addListener(getStatistics);

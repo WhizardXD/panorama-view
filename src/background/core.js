@@ -2,6 +2,7 @@
 'use strict';
 
 import {addon} from './addon.js';
+import * as native from './native.js';
 
 export let openingPanoramaView = false;
 
@@ -23,6 +24,13 @@ export async function getPanoramaViewTab() {
 	} else {
 		return undefined;
 	}
+}
+
+
+// Hide tabs, unless inactive groups are shown as collapsed native tab groups
+export function hideTabs(tabIds) {
+	if (native.getMode() == native.MODE_COLLAPSE) return;
+	return browser.tabs.hide(tabIds);
 }
 
 
@@ -54,8 +62,14 @@ export async function toggleVisibleTabs(windowId, activeGroupId, noTabSelected) 
 		browser.tabs.update(showTabs[0].id, {active: true});
 	}
 
-	browser.tabs.hide(hideTabIds);
-	browser.tabs.show(showTabIds);
+	if (native.getMode() == native.MODE_COLLAPSE) {
+		// every tab stays in the tab strip; inactive native groups get collapsed instead
+		browser.tabs.show(hideTabIds.concat(showTabIds));
+		native.schedule(windowId);
+	} else {
+		browser.tabs.hide(hideTabIds);
+		browser.tabs.show(showTabIds);
+	}
 }
 
 

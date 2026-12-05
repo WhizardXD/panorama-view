@@ -6,6 +6,7 @@ import * as tabs      from './addon.tabs.js';
 import * as tabEvents from './addon.tabs.events.js'
 
 import * as backup from './backup.js'
+import * as native from './native.js'
 
 export const addon = {
 	tabGroups: tabGroups,
@@ -14,6 +15,7 @@ export const addon = {
 	initialize: async() => {
 		await tabGroups.initialize();
 		await tabEvents.initialize();
+		await native.initialize();
 
 		browser.runtime.onMessage.addListener(handleActions);
 	}

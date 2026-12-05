@@ -46,6 +46,18 @@
 	"optionListView": {
 		"message": "List view for tiny tabs"
 	},
+	"optionTabBarMode": {
+		"message": "Inactive groups in the tab bar"
+	},
+	"optionTabBarModeHide": {
+		"message": "Hide their tabs"
+	},
+	"optionTabBarModeCollapse": {
+		"message": "Show as collapsed tab groups"
+	},
+	"optionTabBarModeUnavailable": {
+		"message": "Needs Firefox 139 or newer"
+	},
 
 	"optionBackup": {
 		"message": "Backup"
