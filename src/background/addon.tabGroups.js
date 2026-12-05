@@ -5,6 +5,7 @@ import * as core from './core.js'
 import * as addon_tabs from './addon.tabs.js'
 import * as backup from './backup.js'
 import * as native from './native.js'
+import * as closedWindows from './closedWindows.js'
 
 import Mutex from '/common/mutex.js'
 
@@ -40,6 +41,7 @@ async function saveGroups() {
 		if (!readyWindows.has(window.id) && windowGroups.length == 0) return;
 
 		await browser.sessions.setWindowValue(window.id, 'groups', windowGroups);
+		closedWindows.schedule(window.id);
 	}));
 }
 

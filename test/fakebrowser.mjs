@@ -63,7 +63,7 @@ export function makeBrowser({nativeGroups = true} = {}) {
 	}
 
 	const b = {
-		_log: log, _tabs: tabs, _groups: groups, _tabValues: tabValues, _winValues: winValues, _storage: storage,
+		_log: log, _tabs: tabs, _windows: windows, _groups: groups, _tabValues: tabValues, _winValues: winValues, _storage: storage,
 		runtime: {
 			id: '{60e27487-c779-464c-8698-ad481b718d5f}',
 			getURL: (p) => 'moz-extension://x/' + p.replace(/^\//, ''),
@@ -85,6 +85,12 @@ export function makeBrowser({nativeGroups = true} = {}) {
 		windows: {
 			getAll: async (q = {}) => [...windows.values()].map(w => q.populate ? {id: w.id, tabs: winTabs(w.id).map(pub)} : {id: w.id}),
 			getCurrent: async () => ({id: [...windows.keys()][0]}),
+			get: async (id, q = {}) => {
+				if (!windows.has(id)) throw Error('Invalid window ID: ' + id);
+				const o = {id, incognito: !!windows.get(id).incognito};
+				if (q.populate) o.tabs = winTabs(id).map(pub);
+				return o;
+			},
 			create: async () => { const w = b._addWindow(); return {id: w, tabs: winTabs(w).map(pub)}; },
 			onCreated: ev(), onRemoved: ev(),
 		},
@@ -108,6 +114,8 @@ export function makeBrowser({nativeGroups = true} = {}) {
 				return pub(t);
 			},
 			update: async (id, info) => {
+				// no tab ID: the active tab of the current window
+				if (typeof id == 'object') { info = id; id = winTabs([...windows.keys()][0]).find(t => t.active)?.id; }
 				const t = tabs.find(t => t.id == id);
 				if (info.active) { for (const x of winTabs(t.windowId)) x.active = false; t.active = true; t.hidden = false; t.lastAccessed = Date.now(); b.tabs.onActivated.fire({tabId: id, windowId: t.windowId}); }
 				return pub(t);

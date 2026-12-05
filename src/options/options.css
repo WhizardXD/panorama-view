@@ -36,3 +36,30 @@ input[type="number"] {
 	width: 4em;
 	vertical-align: middle;
 }
+
+#closedWindows {
+	width: 60%;
+	display: inline-block;
+	vertical-align: top;
+}
+
+#closedWindows > div {
+	min-height: 2em;
+	margin: 0.25em 0;
+	display: flex;
+	align-items: center;
+	gap: 1ch;
+}
+
+#closedWindows > div > span {
+	flex: 1;
+	font-weight: normal;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#closedWindows > p {
+	margin: 0.25em 0;
+	line-height: 2em;
+}

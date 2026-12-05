@@ -7,6 +7,7 @@ import * as tabEvents from './addon.tabs.events.js'
 
 import * as backup from './backup.js'
 import * as native from './native.js'
+import * as closedWindows from './closedWindows.js'
 
 export const addon = {
 	tabGroups: tabGroups,
@@ -16,6 +17,7 @@ export const addon = {
 		await tabGroups.initialize();
 		await tabEvents.initialize();
 		await native.initialize();
+		await closedWindows.initialize();
 
 		browser.runtime.onMessage.addListener(handleActions);
 	}
@@ -115,6 +117,10 @@ function handleActions(message, sender, sendResponse) {
 		}
 		case 'addon.backup.setMaxBackups': {
 			response = backup.setMaxBackups(message.count);
+			break;
+		}
+		case 'addon.backup.restoreClosedWindow': {
+			response = closedWindows.restore(message.id);
 			break;
 		}
 		// ----

@@ -222,6 +222,42 @@ function fillBackupSelection(autoBackups) {
 }
 
 
+// recently closed windows (kept by the background page)
+function fillClosedWindows(closedWindows) {
+
+	const list = document.getElementById('closedWindows');
+
+	while (list.firstChild) {
+		list.firstChild.remove();
+	}
+
+	if (closedWindows.length == 0) {
+		list.appendChild(html.newElement('p', {content: browser.i18n.getMessage('optionClosedWindowsNone')}));
+		return;
+	}
+
+	for (const closedWindow of closedWindows) {
+		const time   = new Date(closedWindow.time).toLocaleString();
+		const text   = plurals.parse(browser.i18n.getMessage('optionClosedWindowsValue', [time, closedWindow.title, closedWindow.groupCount, closedWindow.tabCount]));
+		const button = html.newElement('button', {content: browser.i18n.getMessage('optionClosedWindowsRestore')});
+
+		button.addEventListener('click', async() => {
+			button.disabled = true;
+			const error = await browser.runtime.sendMessage({
+				action: 'addon.backup.restoreClosedWindow',
+				id: closedWindow.id
+			}).catch(error => error.message);
+			if (error) {
+				button.disabled = false;
+				console.error('Panorama View: restoring a closed window failed', error);
+			}
+		});
+
+		list.appendChild(html.newElement('div', {}, [html.newElement('span', {content: text, title: text}), button]));
+	}
+}
+
+
 export async function createUI() {
 
 	document.getElementById('saveBackup').addEventListener('click', saveBackup);
@@ -283,6 +319,16 @@ export async function createUI() {
 			action: 'addon.backup.setInterval',
 			interval: autoBackup.value
 		});
+	});
+	// ----
+
+	// Recently closed windows
+	fillClosedWindows((await browser.storage.local.get('closedWindows')).closedWindows || []);
+
+	browser.storage.onChanged.addListener((changes, area) => {
+		if (area == 'local' && changes.hasOwnProperty('closedWindows')) {
+			fillClosedWindows(changes.closedWindows.newValue || []);
+		}
 	});
 	// ----
 

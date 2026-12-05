@@ -98,6 +98,18 @@
 	"optionMaxBackups": {
 		"message": "Maximum number of auto backups"
 	},
+	"optionClosedWindows": {
+		"message": "Recently closed windows"
+	},
+	"optionClosedWindowsNone": {
+		"message": "None"
+	},
+	"optionClosedWindowsValue": {
+		"message": "$1, $2: $3 $3{group, groups}, $4 $4{tab, tabs}"
+	},
+	"optionClosedWindowsRestore": {
+		"message": "Restore"
+	},
 
 	"optionStatistics": {
 		"message": "Statistics"
