@@ -15,7 +15,8 @@ function ev() {
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
-export function makeBrowser({nativeGroups = true} = {}) {
+// setTabValueDelay: ms before a sessions.setTabValue write becomes visible (a busy session store)
+export function makeBrowser({nativeGroups = true, setTabValueDelay = 0} = {}) {
 	let nextTabId = 1, nextWinId = 1, nextGroupId = 100;
 	const tabs = [];          // ordered: per window by index
 	const windows = new Map(); // id -> {id}
@@ -34,6 +35,7 @@ export function makeBrowser({nativeGroups = true} = {}) {
 		const o = {id: t.id, windowId: t.windowId, index: t.index, url: t.url, title: t.title, pinned: t.pinned,
 			hidden: t.hidden, active: t.active, lastAccessed: t.lastAccessed, cookieStoreId: 'firefox-default', discarded: false, highlighted: t.active};
 		if (nativeGroups) o.groupId = t.groupId;
+		if (t.openerTabId != undefined) o.openerTabId = t.openerTabId;
 		return o;
 	}
 	function cleanupGroups() {
@@ -78,7 +80,7 @@ export function makeBrowser({nativeGroups = true} = {}) {
 		}, onChanged: ev()},
 		sessions: {
 			getTabValue: async (id, k) => clone((tabValues.get(id) || {})[k] ?? null) ?? undefined,
-			setTabValue: async (id, k, v) => { if (!tabs.find(t => t.id == id)) throw Error('no tab ' + id); const o = tabValues.get(id) || {}; o[k] = clone(v); tabValues.set(id, o); },
+			setTabValue: async (id, k, v) => { if (setTabValueDelay) await sleep(setTabValueDelay); if (!tabs.find(t => t.id == id)) throw Error('no tab ' + id); const o = tabValues.get(id) || {}; o[k] = clone(v); tabValues.set(id, o); },
 			getWindowValue: async (id, k) => clone((winValues.get(id) || {})[k] ?? null) ?? undefined,
 			setWindowValue: async (id, k, v) => { const o = winValues.get(id) || {}; o[k] = clone(v); winValues.set(id, o); },
 		},
@@ -108,6 +110,11 @@ export function makeBrowser({nativeGroups = true} = {}) {
 				const w = info.windowId ?? [...windows.keys()][0];
 				const t = {id: nextTabId++, windowId: w, url: info.url ? b.runtime.getURL(info.url) : 'about:blank', title: '', pinned: !!info.pinned, hidden: false, active: false, lastAccessed: Date.now(), groupId: -1};
 				if (info.url && info.url.startsWith('/panorama')) t.url = viewURL;
+				if (info.url && info.url.includes('://')) t.url = info.url; // absolute URL
+				if (info.openerTabId != undefined) {
+					if (!tabs.find(x => x.id == info.openerTabId && x.windowId == w)) throw Error('Invalid openerTabId');
+					t.openerTabId = info.openerTabId;
+				}
 				tabs.push(t); reindex();
 				if (info.active) { for (const x of winTabs(w)) x.active = false; t.active = true; }
 				b.tabs.onCreated.fire(pub(t));
@@ -217,6 +224,17 @@ export function makeBrowser({nativeGroups = true} = {}) {
 		for (const t of ts) setGroup(t, g.id);
 		cleanupGroups();
 		return g.id;
+	};
+	// user opens a link in a new tab: Firefox puts it right after the opener and,
+	// if the opener is in a native group, into that group
+	b._userOpenLink = (openerTabId, props = {}) => {
+		const opener = tabs.find(t => t.id == openerTabId);
+		const t = Object.assign({id: nextTabId++, windowId: opener.windowId, url: 'https://example.com/link' + nextTabId, title: 'link', pinned: false, hidden: false, active: false, lastAccessed: Date.now(), groupId: (nativeGroups && !opener.pinned) ? opener.groupId : -1, openerTabId}, props);
+		tabs.splice(tabs.indexOf(opener) + 1, 0, t); reindex();
+		if (t.active) { for (const x of winTabs(t.windowId)) if (x != t) x.active = false; }
+		b.tabs.onCreated.fire(pub(t));
+		if (t.active) b.tabs.onActivated.fire({tabId: t.id, windowId: t.windowId});
+		return t;
 	};
 	b._userUpdateGroup = (id, u) => { const g = groups.get(id); Object.assign(g, u); b.tabGroups.onUpdated.fire(clone(g)); };
 

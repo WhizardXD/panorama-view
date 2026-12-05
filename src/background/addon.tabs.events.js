@@ -25,40 +25,96 @@ export function initialize() {
 
 async function created(tab) {
 
-	const nativeGroupId = tab.groupId;
-	tab.groupId = undefined;
+	// this handler is the only one that assigns a new tab's group; others
+	// (tabs.onActivated, addon.tabs.create) wait for it
+	const assignment = assignGroup(tab);
+	addon.tabs.assigning.set(tab.id, assignment);
 
-	if (core.openingPanoramaView) {
-		core.setOpeningPanoramaView(false);
-		tab.groupId = -1;
-
-	} else if (tab.pinned) {
-		tab.groupId = -1;
-
-	} else {
-		// a restored window's groups (and the tab's group) may still be loading
-		await addon.tabGroups.windowReady(tab.windowId);
-
-		if (tab.groupId == undefined) {
-			tab.groupId = await addon.tabs.getGroupIdTimeout(tab.id, 100); // random timeout
-		}
-		// check if group exists, recreate it if Panorama View has no data for it
-		const group = await addon.tabGroups.recover(tab.groupId, tab.windowId, nativeGroupId);
-		const groupsExists = group && group.windowId == tab.windowId;
-
-		if (!groupsExists) {
-			tab.groupId = undefined;
-			for (let delay = 5; tab.groupId == undefined && delay <= 160; delay *= 2) {
-				tab.groupId = await addon.tabGroups.getActiveId(tab.windowId);
-				if (tab.groupId == undefined) await sleep(delay);
-			}
-		}
+	try {
+		tab.groupId = await assignment;
+		await addon.tabs.setGroupId(tab.id, tab.groupId);
+	} finally {
+		addon.tabs.assigning.delete(tab.id);
 	}
-
-	await addon.tabs.setGroupId(tab.id, tab.groupId);
 
 	const sending = browser.runtime.sendMessage({event: 'browser.tabs.onCreated', tab: tab});
 	      sending.catch(error => {});
+}
+
+
+async function groupExists(windowId, groupId) {
+	if (groupId == undefined || groupId == -1) return false;
+	const groups = await addon.tabGroups.query({windowId: windowId});
+	return groups.some(group => group.id == groupId);
+}
+
+
+// A new tab's group, by priority:
+// 1. none (-1) for pinned tabs and the Panorama View tab
+// 2. the group asked for with addon.tabs.create({groupId})
+// 3. the opener's group, for tabs opened from another tab (not from a pinned
+//    tab or the Panorama View tab, which have no group)
+// 4. a group someone else already set (session restore, backups, a native
+//    tab group the tab was put in)
+// 5. the window's active group when the tab was opened
+async function assignGroup(tab) {
+
+	const nativeGroupId = tab.groupId; // Firefox's native group, not a Panorama View group
+
+	// read these right away: the active group can change while we wait below
+	const intent        = addon.tabs.takeIntent(tab);
+	let   activeGroupId = addon.tabGroups.getActiveId(tab.windowId);
+	activeGroupId.catch(error => {});
+
+	if (tab.pinned || tab.url == core.getPanoramaViewURL()) {
+		return -1;
+	}
+
+	if (intent) {
+		return intent.groupId;
+	}
+
+	// a restored window's groups (and the tab's group) may still be loading (#149)
+	if (!addon.tabGroups.isWindowReady(tab.windowId)) {
+		await addon.tabGroups.windowReady(tab.windowId);
+		activeGroupId = addon.tabGroups.getActiveId(tab.windowId);
+		activeGroupId.catch(error => {});
+	}
+
+	// a restored tab already has its group, which wins over its opener's
+	const existingGroupId = await addon.tabs.getGroupId(tab.id).catch(error => undefined);
+	if (addon.tabGroups.isGroupId(existingGroupId) && await groupExists(tab.windowId, existingGroupId)) {
+		return existingGroupId;
+	}
+
+	if (tab.openerTabId != undefined) {
+		const openerGroupId = await addon.tabs.getGroupId(tab.openerTabId).catch(error => undefined);
+		if (await groupExists(tab.windowId, openerGroupId)) {
+			return openerGroupId;
+		}
+	}
+
+	let groupId = await addon.tabs.getGroupIdTimeout(tab.id, 100); // random timeout
+	if (addon.tabGroups.isGroupId(groupId)) {
+		// recreate the group if Panorama View has no data for it (#169)
+		const group = await addon.tabGroups.recover(groupId, tab.windowId, nativeGroupId);
+		if (group && group.windowId == tab.windowId) {
+			return groupId;
+		}
+	}
+
+	groupId = await activeGroupId;
+	if (await groupExists(tab.windowId, groupId)) {
+		return groupId;
+	}
+
+	// a new window: its group may not be set up yet
+	groupId = undefined;
+	for (let delay = 5; groupId == undefined && delay <= 160; delay *= 2) {
+		groupId = await addon.tabGroups.getActiveId(tab.windowId);
+		if (groupId == undefined) await sleep(delay);
+	}
+	return groupId;
 }
 
 
@@ -149,7 +205,8 @@ async function activated(activeInfo) {
 	if (!tab.pinned) {
 
 		// Set the window's active group to the new active tab's group
-		let tabGroupId = await addon.tabs.getGroupIdTimeout(activeInfo.tabId, 100); // random timeout
+		// (for a new tab, once the tabs.onCreated handler has assigned it)
+		let tabGroupId = await addon.tabs.getNewTabGroupId(activeInfo.tabId, 100); // random timeout
 
 		if (tabGroupId != -1) {
 			// check if group exists, recreate it if Panorama View has no data for it
@@ -165,6 +222,10 @@ async function activated(activeInfo) {
 				await addon.tabs.setGroupId(activeInfo.tabId, tabGroupId);
 			}
 			// ----
+
+			// the user may have switched to another tab while we waited
+			const activeTab = (await browser.tabs.query({active: true, windowId: tab.windowId}))[0];
+			if (activeTab && activeTab.id != activeInfo.tabId) return;
 
 			if (tabGroupId != undefined) {
 				addon.tabGroups.setActiveId(tab.windowId, tabGroupId);

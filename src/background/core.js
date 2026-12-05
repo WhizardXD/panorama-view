@@ -4,14 +4,6 @@
 import {addon} from './addon.js';
 import * as native from './native.js';
 
-export let openingPanoramaView = false;
-
-
-export function setOpeningPanoramaView(value) {
-	openingPanoramaView = value;
-}
-
-
 export function getPanoramaViewURL() {
 	return browser.runtime.getURL('panorama/view.html');
 }
@@ -98,7 +90,7 @@ export async function toggleView() {
 		}
 	// if there is no Panorama View tab, make one
 	} else {
-		openingPanoramaView = true;
+		// the tabs.onCreated handler gives it no group (-1)
 		addon.tabs.create({url: '/panorama/view.html', active: true, groupId: -1});
 	}
 }
