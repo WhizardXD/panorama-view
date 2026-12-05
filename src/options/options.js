@@ -134,6 +134,27 @@ document.addEventListener('DOMContentLoaded', async() => {
 	});
 	// ----
 
+	// size of text, tiles and buttons in the overview
+	const viewScale = document.getElementById('viewScale');
+
+	if (storage.hasOwnProperty('viewScale')) {
+		viewScale.value = storage.viewScale;
+	}
+	if (viewScale.selectedIndex < 0) {
+		viewScale.value = '100';
+	}
+
+	viewScale.addEventListener('change', async(e) => {
+		const value = parseInt(e.target.value);
+		if (value == 100) {
+			await browser.storage.local.remove('viewScale');
+		} else {
+			await browser.storage.local.set({viewScale: value});
+		}
+		browser.runtime.sendMessage({event: 'addon.options.onUpdated', data: {viewScale: value}});
+	});
+	// ----
+
 	// tab bar mode (needs Firefox's native tab groups)
 	const tabBarMode = document.getElementById('tabBarMode');
 

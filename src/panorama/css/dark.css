@@ -4,12 +4,12 @@ body.dark {
 	--color-shadow: rgba(255, 255, 255, 0.15);
 
 	--color-group: #303030;
-	--color-group-text: #f0f0f0;
+	--color-group-text: #fafafa;
 	--color-group-border: #454545;
 
 	--color-tab: #1e1e1e;
-	--color-tab-text: #f0f0f0;
-	--color-tab-overlay: rgba(0, 0, 0, 0.8);
+	--color-tab-text: #fafafa;
+	--color-tab-overlay: rgba(0, 0, 0, 0.85);
 	--color-tab-hover: rgba(255, 255, 255, 0.3);
 	--color-tab-active: #45a1ff;
 }

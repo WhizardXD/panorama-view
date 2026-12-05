@@ -1,12 +1,12 @@
 
 .newtab {
-	margin: 4px;
+	margin: calc(4px * var(--pv-scale));
 
 	position: relative
 }
 
 .tab {
-	padding: 4px;
+	padding: calc(4px * var(--pv-scale));
 
 	display: block;
 
@@ -25,7 +25,7 @@
 
 	background-color: var(--color-tab);
 
-	border-radius: 6px;
+	border-radius: calc(6px * var(--pv-scale));
 	border: 2px solid var(--color-tab);
 
 	outline: 1px solid var(--color-shadow);
@@ -67,10 +67,10 @@
 }
 
 .tab .context {
-	height: 2px;
+	height: calc(2px * var(--pv-scale));
 	width: 40%;
 
-	margin: 4px auto;
+	margin: calc(4px * var(--pv-scale)) auto;
 
 	position: absolute;
 	top: 0;
@@ -79,7 +79,7 @@
 
 	z-index: 10;
 
-	border-radius: 0 0 2px 2px;
+	border-radius: 0 0 calc(2px * var(--pv-scale)) calc(2px * var(--pv-scale));
 }
 
 .tab .thumbnail {
@@ -94,16 +94,16 @@
 }
 
 .tab .favicon {
-	width: 16px;
-	height: 16px;
+	width: calc(16px * var(--pv-scale));
+	height: calc(16px * var(--pv-scale));
 	object-fit: cover;
 
-	margin: 1px;
-	padding: 2px;
+	margin: calc(1px * var(--pv-scale));
+	padding: calc(2px * var(--pv-scale));
 
 	position: absolute;
 
-	border-radius: 3px;
+	border-radius: calc(3px * var(--pv-scale));
 
 	background-color: var(--color-tab-overlay);
 	backdrop-filter: blur(2px) saturate(2);
@@ -116,21 +116,21 @@
 }
 
 .tab .close {
-	width: 16px;
-	height: 16px;
+	width: calc(16px * var(--pv-scale));
+	height: calc(16px * var(--pv-scale));
 
-	margin: 3px;
+	margin: calc(3px * var(--pv-scale));
 	padding: 0;
 
 	position: absolute;
 	right: 0;
 	top: 0;
 
-	mask: url(../gfx/close.svg) no-repeat center / 10px;
+	mask: url(../gfx/close.svg) no-repeat center / calc(10px * var(--pv-scale));
 	backdrop-filter: blur(2px) invert(1) grayscale(1);
 	/* backdrop-filter: invert(1) grayscale(1); */
 
-	border-radius: 4px;
+	border-radius: calc(4px * var(--pv-scale));
 
 	z-index: 10;
 
@@ -142,14 +142,14 @@
 }
 
 .tab .title {
-	margin: 1px;
+	margin: calc(1px * var(--pv-scale));
 
 	position: absolute;
 	bottom: 0;
 	left: 0;
 	right: 0;
 
-	font-size: 11px;
+	font-size: calc(11px * var(--pv-scale));
 	white-space: nowrap;
 
 	z-index: 10;
@@ -160,12 +160,12 @@
 	width: fit-content;
 
 	margin: 0 auto;
-	padding: 1px 6px;
+	padding: calc(1px * var(--pv-scale)) calc(6px * var(--pv-scale));
 
 	display: block;
 	box-sizing: border-box;
 
-	border-radius: 3px;
+	border-radius: calc(3px * var(--pv-scale));
 
 	background-color: var(--color-tab-overlay);
 
@@ -186,7 +186,7 @@
 	right: 0;
 
 	border: var(--color-group-text) 2px dashed;
-	border-radius: 5px;
+	border-radius: calc(5px * var(--pv-scale));
 
 	opacity: 0.15;
 }
@@ -201,8 +201,8 @@
 	width: 70%;
 	height: 70%;
 
-	max-width: 16px;
-	max-height: 16px;
+	max-width: calc(16px * var(--pv-scale));
+	max-height: calc(16px * var(--pv-scale));
 
 	position: absolute;
 	top: 50%;
@@ -225,10 +225,10 @@
 	height: 100%;
 
 	margin: 0;
-	padding: 2px;
+	padding: calc(2px * var(--pv-scale));
 	box-sizing: border-box;
 
-	border-radius: 5px;
+	border-radius: calc(5px * var(--pv-scale));
 
 	background-color: transparent;
 	box-shadow: none;
@@ -241,13 +241,13 @@
 }
 
 .small .tab .title > span {
-	padding: 1px 5px 2px 5px;
+	padding: calc(1px * var(--pv-scale)) calc(5px * var(--pv-scale)) calc(2px * var(--pv-scale)) calc(5px * var(--pv-scale));
 
 	border-radius: 0;
 
 	outline: none;
 
-	font-size: 10px;
+	font-size: calc(10px * var(--pv-scale));
 	text-overflow: "";
 }
 
@@ -261,8 +261,8 @@
 
 
 .list .tab, .list .newtab {
-	width: calc(100% - 8px) !important;
-	height: 22px !important;
+	width: calc(100% - 8px * var(--pv-scale)) !important;
+	height: calc(22px * var(--pv-scale)) !important;
 
 	position: relative;
 	top: 0px !important;
@@ -274,7 +274,7 @@
 }
 
 .list .tab .favicon {
-	margin: 1px;
+	margin: calc(1px * var(--pv-scale));
 	padding: 0;
 
 	background-color: transparent;
@@ -282,7 +282,7 @@
 }
 
 .list .tab .close {
-	margin: 1px;
+	margin: calc(1px * var(--pv-scale));
 }
 
 .list .tab .thumbnail {
@@ -290,9 +290,9 @@
 }
 
 .list .tab .title {
-	margin: 1px;
-	left: 20px;
-	right: 20px;
+	margin: calc(1px * var(--pv-scale));
+	left: calc(20px * var(--pv-scale));
+	right: calc(20px * var(--pv-scale));
 }
 
 .list .tab .title > span {
@@ -308,6 +308,6 @@
 }
 
 .list .newtab .border::after {
-	max-width: 12px;
-	max-height: 12px;
+	max-width: calc(12px * var(--pv-scale));
+	max-height: calc(12px * var(--pv-scale));
 }

@@ -1,4 +1,9 @@
 
+:root {
+	/* "Size" option: multiplies the sizes of text, tiles and buttons (set by view.js) */
+	--pv-scale: 1;
+}
+
 html, body {
 	width: 100%;
 	height: 100%;
@@ -9,12 +14,12 @@ body.light {
 	--color-shadow: rgba(0, 0, 0, 0.15);
 
 	--color-group: #fbfbfb;
-	--color-group-text: #111111;
+	--color-group-text: #000000;
 	--color-group-border: rgba(0, 0, 0, 0.1);
 
 	--color-tab: #ffffff;
-	--color-tab-text: #111111;
-	--color-tab-overlay: rgba(255, 255, 255, 0.8);
+	--color-tab-text: #000000;
+	--color-tab-overlay: rgba(255, 255, 255, 0.85);
 	--color-tab-hover: rgba(0, 0, 0, 0.2);
 	--color-tab-active: #45a1ff;
 }
@@ -80,8 +85,8 @@ body {
 #groups::before {
 	content: '';
 
-	width: 32px;
-	height: 32px;
+	width: calc(32px * var(--pv-scale));
+	height: calc(32px * var(--pv-scale));
 
 	display: block;
 
@@ -91,7 +96,7 @@ body {
 
 	background-color: var(--color-group-text);
 
-	mask: no-repeat center / 16px;
+	mask: no-repeat center / calc(16px * var(--pv-scale));
 	mask-image: url(../gfx/add.svg);
 
 	opacity: 0.2;

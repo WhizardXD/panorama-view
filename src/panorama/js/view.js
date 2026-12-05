@@ -9,6 +9,7 @@ import * as theme  from '/common/theme.js'
 import * as events from './view.events.js'
 import * as drag   from './view.drag.js'
 import {reconcile, locate} from './reconcile.js'
+import {normalizeScale} from './layout.js'
 
 
 export let viewWindowId = undefined;
@@ -18,8 +19,19 @@ let viewLastAccessed = 0;
 
 export let options = {
 	themeOverride: false,
-	listView:      false
+	listView:      false,
+	scale:         1 // "Size" option as a factor
 };
+
+// the CSS sizes are multiplied by --pv-scale
+function setScale(percent) {
+	options.scale = normalizeScale(percent);
+	if (options.scale == 1) {
+		document.documentElement.style.removeProperty('--pv-scale');
+	} else {
+		document.documentElement.style.setProperty('--pv-scale', options.scale);
+	}
+}
 
 document.addEventListener('DOMContentLoaded', async() => {
 
@@ -33,6 +45,9 @@ document.addEventListener('DOMContentLoaded', async() => {
 	}
 	if (storage.hasOwnProperty('listView')) {
 		options.listView = storage.listView;
+	}
+	if (storage.hasOwnProperty('viewScale')) {
+		setScale(storage.viewScale);
 	}
 	// ----
 
@@ -82,6 +97,10 @@ document.addEventListener('DOMContentLoaded', async() => {
 				}
 				if (message.data.hasOwnProperty('listView')) {
 					options.listView = message.data.listView;
+					html.groups.fitTabs();
+				}
+				if (message.data.hasOwnProperty('viewScale')) {
+					setScale(message.data.viewScale);
 					html.groups.fitTabs();
 				}
 				break;

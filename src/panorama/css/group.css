@@ -1,7 +1,7 @@
 
 .group {
-	min-width: 100px;
-	min-height: 80px;
+	min-width: calc(100px * var(--pv-scale));
+	min-height: calc(80px * var(--pv-scale));
 
 	position: absolute;
 }
@@ -10,12 +10,12 @@
 	content: '';
 
 	position: absolute;
-	top: 4px;
-	left: 4px;
-	right: 4px;
-	bottom: 4px;
+	top: calc(4px * var(--pv-scale));
+	left: calc(4px * var(--pv-scale));
+	right: calc(4px * var(--pv-scale));
+	bottom: calc(4px * var(--pv-scale));
 
-	border-radius: 8px;
+	border-radius: calc(8px * var(--pv-scale));
 
 	background-color: var(--color-group);
 
@@ -23,9 +23,9 @@
 }
 
 .group .header {
-	height: 18px;
+	height: calc(18px * var(--pv-scale));
 
-	margin: 10px 10px 10px 7px;
+	margin: calc(10px * var(--pv-scale)) calc(10px * var(--pv-scale)) calc(10px * var(--pv-scale)) calc(7px * var(--pv-scale));
 
 	position: relative;
 
@@ -35,29 +35,30 @@
 .group .header input, .group .header .name {
 	-moz-appearance: none;
 
-	max-width: calc(100% - 60px);
-	height: 16px;
+	max-width: calc(100% - 60px * var(--pv-scale));
+	height: calc(16px * var(--pv-scale));
 
 	margin: 0;
 	padding: 0;
 
 	position: absolute;
 	top: 0px;
-	left: 6px;
+	left: calc(6px * var(--pv-scale));
 
 	border: none;
 
 	background: none;
 
 	color: var(--color-group-text);
-	font-size: 12px;
-	line-height: 15px;
+	font-size: calc(12px * var(--pv-scale));
+	line-height: calc(15px * var(--pv-scale));
 	font-family: inherit;
 	text-overflow: "..";
 }
 
+/* dimmed while not editing, but still readable (about 7:1 or more in the light and dark themes) */
 .group .header input {
-	opacity: 0.5;
+	opacity: 0.8;
 }
 
 .group .header input:focus {
@@ -71,22 +72,22 @@
 }
 
 .group .header .tab_count {
-	height: 16px;
+	height: calc(16px * var(--pv-scale));
 
 	position: absolute;
 	top: 0;
-	right: 26px;
+	right: calc(26px * var(--pv-scale));
 
 	color: var(--color-group-text);
-	font-size: 11.5px;
-	line-height: 15px;
+	font-size: calc(11.5px * var(--pv-scale));
+	line-height: calc(15px * var(--pv-scale));
 
-	opacity: 0.5;
+	opacity: 0.7;
 }
 
 .group .header .close {
-	width: 18px;
-	height: 18px;
+	width: calc(18px * var(--pv-scale));
+	height: calc(18px * var(--pv-scale));
 
 	position: absolute;
 	top: 0;
@@ -96,7 +97,7 @@
 
 	background-color: var(--color-group-text);
 
-	mask: url(../gfx/close.svg) no-repeat center / 10px;
+	mask: url(../gfx/close.svg) no-repeat center / calc(10px * var(--pv-scale));
 
 	opacity: 0.5;
 }
@@ -107,10 +108,10 @@
 
 .group .tabs {
 	position: absolute;
-	top: 29px;
-	right: 8px;
-	left: 8px;
-	bottom: 8px;
+	top: calc(29px * var(--pv-scale));
+	right: calc(8px * var(--pv-scale));
+	left: calc(8px * var(--pv-scale));
+	bottom: calc(8px * var(--pv-scale));
 
 	overflow-y: hidden;
 	scrollbar-width: thin;
@@ -130,48 +131,48 @@
 }
 
 .group .resize .top {
-	height: 8px;
+	height: calc(8px * var(--pv-scale));
 
 	top: 0;
-	left: 20px;
-	right: 20px;
+	left: calc(20px * var(--pv-scale));
+	right: calc(20px * var(--pv-scale));
 
 	cursor: ns-resize;
 }
 
 .group .resize .right {
-	width: 8px;
+	width: calc(8px * var(--pv-scale));
 
-	top: 20px;
-	bottom: 20px;
+	top: calc(20px * var(--pv-scale));
+	bottom: calc(20px * var(--pv-scale));
 	right: 0;
 
 	cursor: ew-resize;
 }
 
 .group .resize .bottom {
-	height: 8px;
+	height: calc(8px * var(--pv-scale));
 
 	bottom: 0;
-	left: 20px;
-	right: 20px;
+	left: calc(20px * var(--pv-scale));
+	right: calc(20px * var(--pv-scale));
 
 	cursor: ns-resize;
 }
 
 .group .resize .left {
-	width: 8px;
+	width: calc(8px * var(--pv-scale));
 
-	top: 20px;
-	bottom: 20px;
+	top: calc(20px * var(--pv-scale));
+	bottom: calc(20px * var(--pv-scale));
 	left: 0;
 
 	cursor: ew-resize;
 }
 
 .group .resize .top_right {
-	width: 22px;
-	height: 22px;
+	width: calc(22px * var(--pv-scale));
+	height: calc(22px * var(--pv-scale));
 
 	top: 0;
 	right: 0;
@@ -180,8 +181,8 @@
 }
 
 .group .resize .bottom_right {
-	width: 22px;
-	height: 22px;
+	width: calc(22px * var(--pv-scale));
+	height: calc(22px * var(--pv-scale));
 
 	bottom: 0;
 	right: 0;
@@ -190,8 +191,8 @@
 }
 
 .group .resize .bottom_left {
-	width: 22px;
-	height: 22px;
+	width: calc(22px * var(--pv-scale));
+	height: calc(22px * var(--pv-scale));
 
 	bottom: 0;
 	left: 0;
@@ -200,8 +201,8 @@
 }
 
 .group .resize .top_left {
-	width: 22px;
-	height: 22px;
+	width: calc(22px * var(--pv-scale));
+	height: calc(22px * var(--pv-scale));
 
 	top: 0;
 	left: 0;
@@ -214,12 +215,12 @@
 	content: '';
 
 	position: absolute;
-	top: 4px;
-	left: 12px;
-	right: 12px;
-	height: 3px;
+	top: calc(4px * var(--pv-scale));
+	left: calc(12px * var(--pv-scale));
+	right: calc(12px * var(--pv-scale));
+	height: calc(3px * var(--pv-scale));
 
-	border-radius: 0 0 3px 3px;
+	border-radius: 0 0 calc(3px * var(--pv-scale)) calc(3px * var(--pv-scale));
 
 	background-color: var(--group-accent);
 

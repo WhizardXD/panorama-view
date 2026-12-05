@@ -7,6 +7,7 @@ import * as plurals from '/common/plurals.js'
 
 import * as drag from './view.drag.js'
 import {options} from './view.js'
+import {tileLayout} from './layout.js'
 
 
 export function create(group) {
@@ -234,43 +235,6 @@ export async function stack(node, tabGroup) {
 	node.style.zIndex = Math.floor(tabGroup.lastAccessed / 100).toString().substr(-9);
 }
 
-function getFit(param) {
-
-	let w = 0;
-	let h = 0;
-	let area = 0;
-
-	for (let x = param.amount; x >= 1; x--) {
-
-		let y = Math.ceil(param.amount / x)
-
-		let a = (param.width - (x * (param.marginX*2))) / x;
-		a = Math.min(a, param.max);
-		let b = (a * param.ratio);
-
-		if (b * y >  param.height - (y * (param.marginY*2)) || b > param.max) {
-			b = (param.height - (y * (param.marginY*2))) / y
-			b = Math.min(b, param.max);
-			a = b / param.ratio;
-		}
-
-		let tmp_area = a * b;
-
-		if (tmp_area > area) {
-			area = tmp_area;
-			w = a;
-			h = b;
-		}
-	}
-
-	let fits = true;
-	if (w < param.min || h < param.min) {
-		fits = false;
-	}
-
-	return {fits: fits, width: w - 0.1, ratio: param.ratio};
-}
-
 export function fitTabs(tabGroupNode) {
 	if (tabGroupNode == undefined) {
 		document.getElementById('groups').childNodes.forEach(async(tabGroupNode) => {
@@ -289,81 +253,26 @@ export function fitTabsInGroup(tabGroupNode) {
 	tabGroupNode.querySelector('.tab_count').textContent = tabNodes.length - 1;
 
 	// fit
-	let rect = tabsNode.getBoundingClientRect();
+	const rect = tabsNode.getBoundingClientRect();
 
-	let fit = getFit({
-		width: rect.width,
-		height: rect.height,
-
-		marginX: 4,
-		marginY: 4,
-
-		min: 70,
-		max: 375,
-
-		ratio: window.innerHeight / window.innerWidth,
-
-		amount: tabNodes.length,
+	const fit = tileLayout({
+		width:    rect.width,
+		height:   rect.height,
+		amount:   tabNodes.length,
+		ratio:    window.innerHeight / window.innerWidth,
+		scale:    options.scale,
+		listView: options.listView,
 	});
 
-	// squished view
-	if (!fit.fits){
-		fit = getFit({
-			width: rect.width,
-			height: rect.height,
-
-			marginX: 4,
-			marginY: 4,
-
-			min: 60,
-			max: 160,
-
-			ratio: (1 + fit.ratio + fit.ratio) / 3,
-
-			amount: tabNodes.length,
-		});
-	}
-
-	// square view
-	if (!fit.fits){
-		fit = getFit({
-			width: rect.width,
-			height: rect.height,
-
-			marginX: 4,
-			marginY: 4,
-
-			min: 20,
-			max: 100,
-
-			ratio: 1,
-
-			amount: tabNodes.length,
-		});
-	}
-
-	if (!fit.fits) {
+	if (fit.scroll) {
 		tabsNode.classList.add('scroll');
 	} else {
 		tabsNode.classList.remove('scroll');
 	}
 
-
-	let w = fit.width;
-	let h = w * fit.ratio;
-	if (w < 20) w = 20;
-	if (h < 20) h = 20;
-
-	// icon view
-	let size = 'normal';
-
-	if (w < 56) size = 'small';
-	if (w < 32) size = 'tiny';
-
-	if (w < 24 && options.listView == true) {
-		size = 'list';
-	}
-
+	const w = fit.width;
+	const h = fit.height;
+	const size = fit.size;
 
 	tabsNode.classList.remove('small');
 	tabsNode.classList.remove('tiny');
@@ -399,8 +308,9 @@ async function groupTransform(group, node, top, right, bottom, left, elem) {
 
 	group.rect = await browser.sessions.getGroupValue(group.id, 'rect');
 
-	const minw = 100 / groupsRect.width;
-	const minh = 80 / groupsRect.height;
+	// matches the min-width / min-height of .group in group.css
+	const minw = 100 * options.scale / groupsRect.width;
+	const minh = 80 * options.scale / groupsRect.height;
 
 	const snap_dstx = 5 / groupsRect.width;
 	const snap_dsty = 5 / groupsRect.height;

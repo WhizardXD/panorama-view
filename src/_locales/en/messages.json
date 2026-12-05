@@ -46,6 +46,9 @@
 	"optionThemeDark": {
 		"message": "Dark"
 	},
+	"optionViewScale": {
+		"message": "Text and tab size"
+	},
 	"optionListView": {
 		"message": "List view for tiny tabs"
 	},
