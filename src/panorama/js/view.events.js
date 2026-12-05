@@ -43,27 +43,44 @@ export async function groupRemoved(tabGroupId, removeInfo) {
 }
 
 
+const creating = new Set();
+
 export async function tabCreated(tab) {
 	if (core.viewWindowId == tab.windowId) {
 
-		const tabGroupNode = html.groups.get(tab.groupId);
+		// onCreated can arrive twice (native event + forwarded one), never make a second tile
+		if (creating.has(tab.id)) return;
+		creating.add(tab.id);
 
-		const tabNode = html.tabs.create(tab);
-		html.tabs.update(tabNode, tab);
-		html.tabs.updateThumbnail(tabNode, tab.id);
+		try {
+			const tabGroupNode = html.groups.get(tab.groupId);
 
-		await html.tabs.insert(tabNode, tab);
+			let tabNode = html.tabs.get(tab.id);
+			if (!tabNode) {
+				tabNode = html.tabs.create(tab);
+				html.tabs.updateThumbnail(tabNode, tab.id);
+			}
+			html.tabs.update(tabNode, tab);
 
-		html.tabs.updateFavicon(tabNode, tab);
-		html.groups.fitTabs(tabGroupNode);
+			if (tab.pinned) {
+				document.getElementById('pinned').appendChild(tabNode);
+			} else if (!await html.tabs.insert(tabNode, tab) && !tabNode.isConnected) {
+				document.getElementById('groupless').appendChild(tabNode);
+			}
+
+			html.tabs.updateFavicon(tabNode, tab);
+			html.groups.fitTabs(tabGroupNode);
+		} finally {
+			creating.delete(tab.id);
+		}
 	}
 }
 
 export async function tabRemoved(tabId, removeInfo) {
 	if (core.viewWindowId == removeInfo.windowId && core.viewTabId != tabId){
-		let tabNode = html.tabs.get(tabId);
-
-		tabNode.remove();
+		for (const tabNode of document.querySelectorAll(`.tab[data-id="${tabId}"]`)) {
+			tabNode.remove();
+		}
 
 		html.tabs.setActive();
 		html.groups.fitTabs();
@@ -109,9 +126,11 @@ export async function tabActivated(activeInfo) {
 export async function tabMoved(tabId, moveInfo) {
 	if (core.viewWindowId == moveInfo.windowId) {
 
-		const tab = await browser.tabs.get(tabId);
+		const tab = await browser.tabs.get(tabId).catch(() => null);
 
 		const tabNode = html.tabs.get(tabId);
+
+		if (!tab || !tabNode) return;
 
 		await html.tabs.insert(tabNode, tab);
 
@@ -121,7 +140,8 @@ export async function tabMoved(tabId, moveInfo) {
 
 export async function tabAttached(tabId, attachInfo) {
 	if (core.viewWindowId == attachInfo.newWindowId) {
-		const tab = await browser.tabs.get(tabId);
+		const tab = await browser.tabs.get(tabId).catch(() => null);
+		if (!tab) return;
 		await tabCreated(tab);
 		core.captureThumbnail(tab.id);
 	}

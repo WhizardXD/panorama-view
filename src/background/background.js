@@ -113,8 +113,8 @@ async function init() {
 	// mirror groups to Firefox's native tab groups
 	await native.start();
 
-	// auto bakup
-	backup.start();
+	// auto backup
+	backup.start({atStartup: true});
 	// ----
 
 

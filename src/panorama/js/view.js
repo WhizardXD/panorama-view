@@ -8,6 +8,7 @@ import {html}  from './html.js'
 import * as theme  from '/common/theme.js'
 import * as events from './view.events.js'
 import * as drag   from './view.drag.js'
+import {reconcile, locate} from './reconcile.js'
 
 
 export let viewWindowId = undefined;
@@ -60,6 +61,7 @@ document.addEventListener('DOMContentLoaded', async() => {
 			browser.tabs.onUpdated.removeListener(captureThumbnail);
 			viewLastAccessed = Date.now();
 		} else {
+			await reconcileTabNodes();
 			await captureThumbnails();
 			browser.tabs.onUpdated.addListener(captureThumbnail, {properties: ['url', 'status']});
 		}
@@ -204,6 +206,66 @@ async function initializeTabNodes() {
 
 		} else {
 			nodes['groupless'].appendChild(tabNode);
+		}
+	}
+
+	html.groups.fitTabs();
+	html.tabs.setActive();
+}
+
+
+// Bring the tiles back in line with the real tabs, in case events were missed
+// (for example while the page was hidden).
+export async function reconcileTabNodes() {
+
+	let tabs;
+	try {
+		tabs = await browser.tabs.query({windowId: viewWindowId});
+	} catch (error) {
+		return;
+	}
+
+	// duplicate tiles for the same tab: keep the first one
+	const nodeGroups = {};
+	for (const node of document.querySelectorAll('.tab[data-id]')) {
+		const id = node.dataset.id;
+		if (nodeGroups.hasOwnProperty(id)) {
+			node.remove();
+			continue;
+		}
+		if (node.closest('#pinned')) {
+			nodeGroups[id] = 'pinned';
+		} else {
+			const groupNode = node.closest('.group');
+			nodeGroups[id] = groupNode ? groupNode.dataset.id : 'groupless';
+		}
+	}
+
+	const groupIds = new Set([...document.querySelectorAll('#groups > .group')].map((node) => node.dataset.id));
+
+	const {remove, add, move} = reconcile({nodeGroups}, tabs, groupIds);
+
+	for (const id of remove) {
+		if (id == viewTabId) continue;
+		html.tabs.get(id)?.remove();
+	}
+
+	for (const tab of [...add, ...move]) {
+		let tabNode = html.tabs.get(tab.id);
+		if (!tabNode) {
+			tabNode = html.tabs.create(tab);
+			html.tabs.update(tabNode, tab);
+			html.tabs.updateThumbnail(tabNode, tab.id);
+			html.tabs.updateFavicon(tabNode, tab);
+		}
+
+		const where = locate(tab, groupIds);
+		if (where == 'pinned') {
+			document.getElementById('pinned').appendChild(tabNode);
+		} else if (where == 'groupless') {
+			document.getElementById('groupless').appendChild(tabNode);
+		} else {
+			await html.tabs.insert(tabNode, tab);
 		}
 	}
 

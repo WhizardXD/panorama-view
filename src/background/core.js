@@ -3,6 +3,7 @@
 
 import {addon} from './addon.js';
 import * as native from './native.js';
+import * as closing from './addon.tabs.closing.js';
 
 export function getPanoramaViewURL() {
 	return browser.runtime.getURL('panorama/view.html');
@@ -62,6 +63,8 @@ export async function toggleVisibleTabs(windowId, activeGroupId, noTabSelected) 
 		browser.tabs.hide(hideTabIds);
 		browser.tabs.show(showTabIds);
 	}
+
+	closing.schedule(windowId);
 }
 
 

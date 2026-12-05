@@ -2,9 +2,20 @@
 'use strict';
 
 import {newElement} from '/common/html.js'
+import * as groups from './html.groups.js'
 import * as drag from './view.drag.js'
 import * as core from './view.js'
 
+
+// Close a tab; if it is already gone, drop its (ghost) tile instead of failing.
+export function closeTab(tabId) {
+	browser.tabs.remove(tabId).catch(() => {
+		for (const node of document.querySelectorAll(`.tab[data-id="${tabId}"]`)) {
+			node.remove();
+		}
+		groups.fitTabs();
+	});
+}
 
 export function create(tab) {
 
@@ -57,21 +68,21 @@ export function create(tab) {
 	node.addEventListener('auxclick', (event) => {
 		event.preventDefault();
 		if (event.button == 1) { // middle mouse
-			browser.tabs.remove(tab.id);
+			closeTab(tab.id);
 		}
 	}, false);
 
 	node.addEventListener('keyup', (event) => {
 		event.preventDefault();
 		if (event.ctrlKey && event.key == 'Delete') {
-			browser.tabs.remove(tab.id);
+			closeTab(tab.id);
 		}
 	}, false);
 
 	close.addEventListener('click', (event) => {
 		event.preventDefault();
 		event.stopPropagation();
-		browser.tabs.remove(tab.id);
+		closeTab(tab.id);
 	}, false);
 
 	node.addEventListener('dragstart', drag.tabDragStart, false);
@@ -155,7 +166,12 @@ export async function insert(tabNode, tab) {
 
 	const tabGroupNode = document.querySelector(`.group[data-id="${tab.groupId}"]`);
 
+	// no such group (yet): leave the tile where it is rather than throwing
+	if (!tabNode || !tabGroupNode) return false;
+
 	const tabs = await browser.tabs.query({windowId: core.viewWindowId});
+
+	const tabGroupTabsNode = tabGroupNode.querySelector('.tabs');
 
 	let lastTab = undefined;
 	for (const _tab of tabs) {
@@ -164,20 +180,16 @@ export async function insert(tabNode, tab) {
 
 		if (_tab.id == tab.id) {
 
-			const tabGroupTabsNode = tabGroupNode.querySelector('.tabs');
+			const lastNode = (lastTab && lastTab.groupId == tab.groupId) ? get(lastTab.id) : null;
 
-			if (tabGroupTabsNode.children.length == 1) {
-				tabGroupTabsNode.insertAdjacentElement('afterbegin', tabNode);
+			if (lastNode && lastNode != tabNode) {
+				lastNode.insertAdjacentElement('afterend', tabNode);
 			} else {
-				if (!lastTab) {
-					tabGroupTabsNode.insertAdjacentElement('afterbegin', tabNode);
-				} else if (lastTab.groupId == tab.groupId) {
-					get(lastTab.id).insertAdjacentElement('afterend', tabNode);
-				} else {
-					tabGroupTabsNode.insertAdjacentElement('afterbegin', tabNode);
-				}
+				tabGroupTabsNode.insertAdjacentElement('afterbegin', tabNode);
 			}
+			return true;
 		}
 		lastTab = _tab;
 	}
+	return false;
 }

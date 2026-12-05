@@ -23,7 +23,9 @@ export function makeBrowser({nativeGroups = true, setTabValueDelay = 0} = {}) {
 	const groups = new Map();  // native groups id -> {id, windowId, title, color, collapsed}
 	const tabValues = new Map(), winValues = new Map();
 	const storage = {};
+	const containers = new Map(); // cookieStoreId -> {cookieStoreId, name}
 	const log = [];
+	const closedWindows = []; // windows Firefox closed because their last visible tab closed
 
 	const viewURL = 'moz-extension://x/panorama/view.html';
 
@@ -33,7 +35,7 @@ export function makeBrowser({nativeGroups = true, setTabValueDelay = 0} = {}) {
 	}
 	function pub(t) {
 		const o = {id: t.id, windowId: t.windowId, index: t.index, url: t.url, title: t.title, pinned: t.pinned,
-			hidden: t.hidden, active: t.active, lastAccessed: t.lastAccessed, cookieStoreId: 'firefox-default', discarded: false, highlighted: t.active};
+			hidden: t.hidden, active: t.active, lastAccessed: t.lastAccessed, cookieStoreId: t.cookieStoreId || 'firefox-default', discarded: !!t.discarded, highlighted: t.active, successorTabId: t.successorTabId ?? -1};
 		if (nativeGroups) o.groupId = t.groupId;
 		if (t.openerTabId != undefined) o.openerTabId = t.openerTabId;
 		return o;
@@ -65,7 +67,7 @@ export function makeBrowser({nativeGroups = true, setTabValueDelay = 0} = {}) {
 	}
 
 	const b = {
-		_log: log, _tabs: tabs, _windows: windows, _groups: groups, _tabValues: tabValues, _winValues: winValues, _storage: storage,
+		_closedWindows: closedWindows, _log: log, _tabs: tabs, _windows: windows, _groups: groups, _tabValues: tabValues, _winValues: winValues, _storage: storage,
 		runtime: {
 			id: '{60e27487-c779-464c-8698-ad481b718d5f}',
 			getURL: (p) => 'moz-extension://x/' + p.replace(/^\//, ''),
@@ -93,7 +95,7 @@ export function makeBrowser({nativeGroups = true, setTabValueDelay = 0} = {}) {
 				if (q.populate) o.tabs = winTabs(id).map(pub);
 				return o;
 			},
-			create: async () => { const w = b._addWindow(); return {id: w, tabs: winTabs(w).map(pub)}; },
+			create: async () => { const w = b._addWindow(); await sleep(5); /* onCreated fires before create resolves */ return {id: w, tabs: winTabs(w).map(pub)}; },
 			onCreated: ev(), onRemoved: ev(),
 		},
 		tabs: {
@@ -108,7 +110,14 @@ export function makeBrowser({nativeGroups = true, setTabValueDelay = 0} = {}) {
 			get: async (id) => { const t = tabs.find(t => t.id == id); if (!t) throw Error('no tab'); return pub(t); },
 			create: async (info = {}) => {
 				const w = info.windowId ?? [...windows.keys()][0];
-				const t = {id: nextTabId++, windowId: w, url: info.url ? b.runtime.getURL(info.url) : 'about:blank', title: '', pinned: !!info.pinned, hidden: false, active: false, lastAccessed: Date.now(), groupId: -1};
+				// like Firefox: extensions can't open privileged URLs, and discarded tabs need a loadable URL
+				if (info.url && /^(about:(?!blank$)|chrome:|file:|javascript:|data:|view-source:|resource:)/i.test(info.url)) throw Error('Illegal URL: ' + info.url);
+				if (info.discarded && info.url && !/^(https?|ftp):/i.test(info.url)) throw Error('Cannot create a discarded tab for ' + info.url);
+				if (info.title && !info.discarded) throw Error('title may only be used with discarded');
+				if (info.cookieStoreId && info.cookieStoreId != 'firefox-default' && !containers.has(info.cookieStoreId)) throw Error('No cookie store exists with ID ' + info.cookieStoreId);
+				const t = {id: nextTabId++, windowId: w, url: info.url ? (/^[a-z][a-z0-9+.-]*:/i.test(info.url) ? info.url : b.runtime.getURL(info.url)) : 'about:blank', title: info.title || '', pinned: !!info.pinned, hidden: false, active: false, lastAccessed: Date.now(), groupId: -1};
+				if (info.discarded) t.discarded = true;
+				if (info.cookieStoreId) t.cookieStoreId = info.cookieStoreId;
 				if (info.url && info.url.startsWith('/panorama')) t.url = viewURL;
 				if (info.url && info.url.includes('://')) t.url = info.url; // absolute URL
 				if (info.openerTabId != undefined) {
@@ -118,18 +127,58 @@ export function makeBrowser({nativeGroups = true, setTabValueDelay = 0} = {}) {
 				tabs.push(t); reindex();
 				if (info.active) { for (const x of winTabs(w)) x.active = false; t.active = true; }
 				b.tabs.onCreated.fire(pub(t));
+				if (info.active) b.tabs.onActivated.fire({tabId: t.id, windowId: w});
 				return pub(t);
 			},
 			update: async (id, info) => {
 				// no tab ID: the active tab of the current window
 				if (typeof id == 'object') { info = id; id = winTabs([...windows.keys()][0]).find(t => t.active)?.id; }
 				const t = tabs.find(t => t.id == id);
+				if (!t) throw Error('no tab ' + id);
+				if (info.pinned != undefined && !!info.pinned != t.pinned) { t.pinned = !!info.pinned; b.tabs.onUpdated.fire(id, {pinned: t.pinned}, pub(t)); }
+				if (info.successorTabId != undefined) {
+					const s = info.successorTabId == -1 ? undefined : tabs.find(x => x.id == info.successorTabId);
+					if (info.successorTabId != -1 && (!s || s.windowId != t.windowId || s == t)) throw Error('Invalid successorTabId');
+					t.successorTabId = info.successorTabId;
+					log.push(['successor', id, info.successorTabId]);
+				}
 				if (info.active) { for (const x of winTabs(t.windowId)) x.active = false; t.active = true; t.hidden = false; t.lastAccessed = Date.now(); b.tabs.onActivated.fire({tabId: id, windowId: t.windowId}); }
 				return pub(t);
 			},
 			remove: async (ids) => {
 				ids = [].concat(ids);
-				for (const id of ids) { const i = tabs.findIndex(t => t.id == id); if (i >= 0) { const [t] = tabs.splice(i, 1); b.tabs.onRemoved.fire(id, {windowId: t.windowId}); } }
+				for (const id of ids) {
+					const t = tabs.find(t => t.id == id); if (!t) continue;
+					const others = winTabs(t.windowId).filter(x => x != t);
+					if (!others.some(x => !x.hidden)) {
+						// Firefox: closing the last visible tab closes the window (hidden tabs are lost)
+						// and marks its tabs as not restorable (SessionStore.maybeDontRestoreTabs)
+						const all = winTabs(t.windowId);
+						closedWindows.push({id: t.windowId, tabIds: all.map(x => x.id), dontRestore: true});
+						for (const x of all) tabs.splice(tabs.indexOf(x), 1);
+						windows.delete(t.windowId);
+						for (const x of all) b.tabs.onRemoved.fire(x.id, {windowId: x.windowId, isWindowClosing: true});
+						b.windows.onRemoved.fire(t.windowId);
+						continue;
+					}
+					tabs.splice(tabs.indexOf(t), 1);
+					for (const x of tabs) if (x.successorTabId == id) x.successorTabId = -1;
+					if (t.active) {
+						// next tab: successor, opener if visible, next visible, previous visible
+						const vis = (x) => x && !x.hidden && x.windowId == t.windowId;
+						const wt = winTabs(t.windowId);
+						const succ = tabs.find(x => x.id == t.successorTabId), opener = tabs.find(x => x.id == t.openerTabId);
+						const after = others.filter(x => others.indexOf(x) >= 0 && x.index > t.index && vis(x));
+						const before = others.filter(x => x.index < t.index && vis(x));
+						const next = vis(succ) ? succ : vis(opener) ? opener : after[0] || before[before.length - 1];
+						if (next) { next.active = true; next.lastAccessed = Date.now(); }
+						b.tabs.onRemoved.fire(id, {windowId: t.windowId, isWindowClosing: false});
+						reindex();
+						if (next) b.tabs.onActivated.fire({tabId: next.id, windowId: next.windowId});
+						continue;
+					}
+					b.tabs.onRemoved.fire(id, {windowId: t.windowId, isWindowClosing: false});
+				}
 				reindex(); cleanupGroups();
 			},
 			move: async (ids, info) => {
@@ -155,7 +204,11 @@ export function makeBrowser({nativeGroups = true, setTabValueDelay = 0} = {}) {
 			hide: async (ids) => { for (const id of [].concat(ids)) { const t = tabs.find(t => t.id == id); if (t && !t.active && !t.pinned) t.hidden = true; } },
 			show: async (ids) => { for (const id of [].concat(ids)) { const t = tabs.find(t => t.id == id); if (t) t.hidden = false; } },
 			captureTab: async () => '',
+			reload: async (id) => { log.push(['reload', id]); },
 			onCreated: ev(), onUpdated: ev(), onRemoved: ev(), onActivated: ev(), onAttached: ev(), onDetached: ev(), onMoved: ev(),
+		},
+		contextualIdentities: {
+			get: async (id) => { const c = containers.get(id); if (!c) throw Error('Invalid contextual identity: ' + id); return clone(c); },
 		},
 		menus: {create: () => {}, onClicked: ev(), onShown: ev(), onHidden: ev()},
 		commands: {onCommand: ev()},
@@ -236,6 +289,19 @@ export function makeBrowser({nativeGroups = true, setTabValueDelay = 0} = {}) {
 		if (t.active) b.tabs.onActivated.fire({tabId: t.id, windowId: t.windowId});
 		return t;
 	};
+	// "Back/Forward in new tab" (middle click), "Duplicate tab": a new tab right after
+	// the opener, with the opener as its opener, and Firefox copies the opener's
+	// session values (including Panorama's groupId) to it before onCreated fires
+	b._userBackInNewTab = (openerTabId, props = {}) => {
+		const opener = tabs.find(t => t.id == openerTabId);
+		const t = Object.assign({id: nextTabId++, windowId: opener.windowId, url: opener.url, title: opener.title, pinned: false, hidden: false, active: false, lastAccessed: Date.now(), groupId: (nativeGroups && !opener.pinned) ? opener.groupId : -1, openerTabId}, props);
+		tabs.splice(tabs.indexOf(opener) + 1, 0, t); reindex();
+		if (tabValues.has(openerTabId)) tabValues.set(t.id, clone(tabValues.get(openerTabId)));
+		if (t.active) { for (const x of winTabs(t.windowId)) if (x != t) x.active = false; }
+		b.tabs.onCreated.fire(pub(t));
+		if (t.active) b.tabs.onActivated.fire({tabId: t.id, windowId: t.windowId});
+		return t;
+	};
 	b._userUpdateGroup = (id, u) => { const g = groups.get(id); Object.assign(g, u); b.tabGroups.onUpdated.fire(clone(g)); };
 
 	// user closes a window: Firefox keeps its tabs, native groups and session
@@ -293,6 +359,27 @@ export function makeBrowser({nativeGroups = true, setTabValueDelay = 0} = {}) {
 		if (active) b.tabs.onActivated.fire({tabId: active.id, windowId: id});
 		return {w: id, tabIds: restored.map(t => t.id)};
 	};
+	// user drags a tab to another window: onDetached, then onAttached
+	b._moveTabToWindow = (tabId, windowId) => {
+		const t = tabs.find(t => t.id == tabId);
+		const oldWindowId = t.windowId, oldPosition = t.index;
+		tabs.splice(tabs.indexOf(t), 1);
+		t.windowId = windowId;
+		if (t.active) {
+			t.active = false;
+			// Firefox selects a visible tab in the old window (none if all are hidden)
+			const next = winTabs(oldWindowId).find(x => !x.hidden);
+			if (next) next.active = true;
+		}
+		tabs.push(t); reindex();
+		for (const x of winTabs(windowId)) x.active = false;
+		t.active = true; t.hidden = false;
+		t.groupId = -1;
+		cleanupGroups();
+		b.tabs.onDetached.fire(tabId, {oldWindowId, oldPosition});
+		b.tabs.onAttached.fire(tabId, {newWindowId: windowId, newPosition: t.index});
+	};
+	b._containers = containers;
 	b._sleep = sleep;
 	return b;
 }

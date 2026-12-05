@@ -77,68 +77,154 @@ export async function create(appId) {
 
 export let opening = false;
 
-export async function open(backup) {
 
-	const createTab = async(_tab, windowId, tabGroupId) => {
+// ---- restore helpers ----
 
-		let tabFailed = false;
+// URLs Firefox refuses to open from an extension (tabs.create rejects them)
+const BLOCKED_SCHEMES = ['about:', 'chrome:', 'file:', 'view-source:', 'data:', 'javascript:', 'resource:', 'jar:', 'blob:'];
 
-		const tab = await browser.tabs.create({
-			url:           _tab.url,
-			title:         _tab.title,
-			active:        false,
-			discarded:     true,
-			windowId:      windowId,
-			cookieStoreId: _tab.cookieStoreId
-		}).catch((err) => {
-			console.log(err);
-			tabFailed = true;
-		});
+// returns a URL that can be restored, or undefined if the tab can't be opened
+export function restorableUrl(url) {
 
-		if (tabFailed) return;
+	if (typeof url != 'string') return undefined;
 
-		await addon.tabs.setGroupId(tab.id, tabGroupId);
+	url = url.trim();
 
-		if (tabGroupId == -1) {
-			await browser.tabs.update({pinned: true}); // it gets unpinned somehow
+	// reader mode: restore the original page
+	if (url.startsWith('about:reader?')) {
+		try {
+			url = new URL(url.replace('about:reader?', 'https://reader.invalid/?')).searchParams.get('url') || '';
+		} catch (e) {
+			return undefined;
 		}
+	}
+
+	const lower = url.toLowerCase();
+	if (!/^[a-z][a-z0-9+.-]*:/.test(lower)) return undefined;
+	if (BLOCKED_SCHEMES.some(scheme => lower.startsWith(scheme))) return undefined;
+
+	return url;
+}
+
+// only http(s) and ftp pages can be created discarded with a title
+const canDiscard = (url) => /^(https?|ftp):/i.test(url);
+
+async function containerExists(cookieStoreId) {
+
+	if (!cookieStoreId || cookieStoreId == 'firefox-default') return false;
+
+	try {
+		return !!(await browser.contextualIdentities.get(cookieStoreId));
+	} catch (e) {
+		return false; // container was deleted (or containers are disabled)
+	}
+}
+
+// creates a single tab, never throws; returns the tab or undefined
+async function restoreTab(_tab, windowId, tabGroupId, containers) {
+
+	const url = restorableUrl(_tab.url);
+
+	if (!url) {
+		console.log('Panorama View: skipped tab that can not be restored', _tab.url);
+		return undefined;
+	}
+
+	const pinned = tabGroupId == -1;
+
+	let info = {
+		url:      url,
+		active:   false,
+		pinned:   pinned,
+		windowId: windowId
 	};
 
-	if (backup.file.type != 'panoramaView') return 'Unknown backup type';
-	if (backup.file.version != 2)           return 'Unknown backup version';
+	if (_tab.cookieStoreId && _tab.cookieStoreId != 'firefox-default') {
+		if (!containers.has(_tab.cookieStoreId)) {
+			containers.set(_tab.cookieStoreId, await containerExists(_tab.cookieStoreId));
+		}
+		if (containers.get(_tab.cookieStoreId)) {
+			info.cookieStoreId = _tab.cookieStoreId;
+		}
+	}
+
+	let tab;
+
+	if (canDiscard(url)) {
+		try {
+			tab = await browser.tabs.create(Object.assign({discarded: true, title: _tab.title || undefined}, info));
+		} catch (err) {
+			console.log(err);
+		}
+	}
+
+	if (!tab) {
+		try {
+			tab = await browser.tabs.create(info);
+		} catch (err) {
+			console.log(err);
+			return undefined;
+		}
+	}
+
+	try {
+		await addon.tabs.setGroupId(tab.id, tabGroupId);
+
+		if (pinned && !tab.pinned) {
+			await browser.tabs.update(tab.id, {pinned: true}); // it gets unpinned somehow
+		}
+	} catch (err) {
+		console.log(err);
+	}
+
+	return tab;
+}
+
+export async function open(backup) {
+
+	if (!backup || !backup.file || backup.file.type != 'panoramaView') return 'Unknown backup type';
+	if (backup.file.version != 2)                                      return 'Unknown backup version';
+	if (!Array.isArray(backup.windows))                                return 'Unknown backup type';
 
 	opening = true;
 
-	for (const _window of backup.windows) {
+	const containers = new Map();
 
-		const window = await browser.windows.create({});
-		const firstTabId = window.tabs[0].id;
+	try {
+		for (const _window of backup.windows) {
+			try {
+				const window = await browser.windows.create({});
+				const firstTabId = window.tabs[0].id;
 
-		for (const tab of _window.pinnedTabs) {
-			await createTab(tab, window.id, -1);
-		}
+				for (const tab of (_window.pinnedTabs || [])) {
+					await restoreTab(tab, window.id, -1, containers);
+				}
 
-		let z = 0;
-		for (const _tabGroup of _window.tabGroups) {
-			const tabGroup = await addon.tabGroups.create({
-				windowId:     window.id,
-				title:        _tabGroup.title,
-				color:        _tabGroup.color,
-				lastAccessed: z
-			});
-			await addon.tabGroups.setGroupValue(tabGroup.id, 'rect', _tabGroup.rect, browser.runtime.id);
+				let z = 0;
+				for (const _tabGroup of (_window.tabGroups || [])) {
+					const tabGroup = await addon.tabGroups.create({
+						windowId:     window.id,
+						title:        _tabGroup.title,
+						color:        _tabGroup.color,
+						lastAccessed: z
+					});
+					await addon.tabGroups.setGroupValue(tabGroup.id, 'rect', _tabGroup.rect, browser.runtime.id);
 
-			z++;
+					z++;
 
-			for (const tab of _tabGroup.tabs) {
-				await createTab(tab, window.id, tabGroup.id);
+					for (const tab of (_tabGroup.tabs || [])) {
+						await restoreTab(tab, window.id, tabGroup.id, containers);
+					}
+				}
+
+				await browser.tabs.remove(firstTabId).catch((err) => console.log(err));
+			} catch (err) {
+				console.log(err); // carry on with the next window
 			}
 		}
-
-		browser.tabs.remove(firstTabId);
+	} finally {
+		opening = false;
 	}
-
-	opening = false;
 }
 
 
@@ -147,11 +233,23 @@ const DEFAULT_INTERVAL = 30; // minutes
 
 let autoBackupInterval;
 
-export async function start() {
-	const interval = await getInterval();
+// atStartup: startupBackup() has already run, before any group was created or tab was moved.
+// A backup taken now would record the state after startup's changes, so wait for the timer.
+export async function start({atStartup = false} = {}) {
+	const interval = Number(await getInterval());
+	stop();
 	if (interval > 0) {
 		autoBackupInterval = window.setInterval(autoBackup, interval * 60000);
+
+		// the interval got shorter: back up now if the last backup is older than the new interval
+		if (!atStartup && await isOverdue(interval)) autoBackup();
 	}
+}
+
+// true if the newest backup is older than the interval (minutes)
+export async function isOverdue(interval, now = Date.now()) {
+	const backups = await getBackups();
+	return backups.length == 0 || backups[0].time + interval * 60000 <= now;
 }
 
 export function stop() {

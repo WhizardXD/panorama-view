@@ -22,32 +22,59 @@ function getDateString(date) {
 // backup
 async function saveBackup() {
 
-	const backup = await browser.runtime.sendMessage({
-		action: 'addon.backup.create'
-	});
+	let dataUrl;
 
-	const blob     = new Blob([JSON.stringify(backup, null, '\t')], {type : 'application/json'});
-	const dataUrl  = window.URL.createObjectURL(blob);
-	const filename = 'panorama-view-backup-' + getDateString(new Date()) + '.json';
+	try {
+		const backup = await browser.runtime.sendMessage({
+			action: 'addon.backup.create'
+		});
 
-	const onComplete = (delta) => {
-		if (delta.state && delta.state.current == 'complete') {
-			window.URL.revokeObjectURL(dataUrl);
-			browser.downloads.onChanged.removeListener(onComplete);
-		}
-	};
+		const blob = new Blob([JSON.stringify(backup, null, '\t')], {type : 'application/json'});
+		dataUrl    = window.URL.createObjectURL(blob);
 
-	browser.downloads.onChanged.addListener(onComplete);
+		const filename = 'panorama-view-backup-' + getDateString(new Date()) + '.json';
 
-	browser.downloads.download({
-		url: dataUrl,
-		filename: filename,
-		conflictAction: 'uniquify',
-		saveAs: true
-	});
+		const id = await browser.downloads.download({
+			url: dataUrl,
+			filename: filename,
+			conflictAction: 'uniquify',
+			saveAs: true
+		});
+
+		// keep the blob until the download is finished (or failed)
+		const onChanged = (delta) => {
+			if (delta.id == id && delta.state && delta.state.current != 'in_progress') {
+				window.URL.revokeObjectURL(dataUrl);
+				browser.downloads.onChanged.removeListener(onChanged);
+			}
+		};
+		browser.downloads.onChanged.addListener(onChanged);
+
+	} catch (error) {
+		if (dataUrl) window.URL.revokeObjectURL(dataUrl);
+
+		// the user closing the "Save As" dialog is not an error
+		if (error && /cancel/i.test(error.message || '')) return;
+
+		console.error(error);
+		alert(error && error.message ? error.message : String(error));
+	}
 }
 
 let autoBackups = [];
+
+async function openBackup(backup) {
+	try {
+		const error = await browser.runtime.sendMessage({
+			action: 'addon.backup.open',
+			data: backup
+		});
+		if (typeof error == 'string') alert(error);
+	} catch (error) {
+		console.error(error);
+		alert(error && error.message ? error.message : String(error));
+	}
+}
 
 async function loadBackup() {
 
@@ -61,7 +88,8 @@ async function loadBackup() {
 
 		if (!file) return;
 
-		if (file.type != 'application/json') {
+		// some systems report an empty type for .json files
+		if (file.type != 'application/json' && !/\.json$/i.test(file.name)) {
 			alert(browser.i18n.getMessage('optionLoadError'));
 			return;
 		}
@@ -79,18 +107,15 @@ async function loadBackup() {
 
 			if ((backup.version && backup.version[0] == 'tabGroups' || backup.version && backup.version[0] == 'sessionrestore') && backup.version[1] == 1) {
 				// convert from old tab groups backup to version 1 (legacy)
-				backup = backups.convertTG(backup);
+				backup = convertTG(backup);
 			}
 
 			if (backup.file && backup.file.type == 'panoramaView' && backup.file.version == 1) {
 				// convert from panormama view backup version 1
-				backup = backups.convertV1(backup);
+				backup = convertV1(backup);
 			}
 
-			browser.runtime.sendMessage({
-				action: 'addon.backup.open',
-				data: backup
-			});
+			openBackup(backup);
 		};
 
 		reader.readAsText(file);
@@ -103,10 +128,7 @@ async function loadBackup() {
 			return;
 		}
 
-		browser.runtime.sendMessage({
-			action: 'addon.backup.open',
-			data: autoBackups[i].data
-		});
+		openBackup(autoBackups[i].data);
 	}
 }
 

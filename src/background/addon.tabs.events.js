@@ -5,6 +5,7 @@ import {addon} from './addon.js';
 import * as core from './core.js';
 
 import * as backup from './backup.js';
+import * as closing from './addon.tabs.closing.js';
 
 function sleep(ms) {
 	return new Promise(resolve => setTimeout(resolve, ms));
@@ -15,9 +16,12 @@ export function initialize() {
 	browser.tabs.onCreated.addListener(created);
 	browser.tabs.onUpdated.addListener(updated);
 
+	browser.tabs.onDetached.addListener(detached);
 	browser.tabs.onAttached.addListener(attached);
 
 	browser.tabs.onActivated.addListener(activated);
+
+	closing.initialize();
 }
 
 
@@ -118,7 +122,53 @@ async function assignGroup(tab) {
 }
 
 
+async function isPanoramaViewTab(tabId) {
+	try {
+		const tab = await browser.tabs.get(tabId);
+		return tab.url == core.getPanoramaViewURL();
+	} catch (error) {
+		return false;
+	}
+}
+
+
+// The Panorama View tab left a window: make sure that window still has a visible tab,
+// otherwise its hidden tabs would be lost when the window closes
+async function detached(tabId, detachInfo) {
+
+	if (!await isPanoramaViewTab(tabId)) return;
+
+	const tabs = await browser.tabs.query({windowId: detachInfo.oldWindowId});
+	if (tabs.length == 0 || tabs.some(tab => !tab.hidden)) return;
+
+	const activeGroup = await addon.tabGroups.getActiveId(detachInfo.oldWindowId);
+	if (activeGroup != undefined) {
+		core.toggleVisibleTabs(detachInfo.oldWindowId, activeGroup, true);
+	}
+}
+
+
+// The Panorama View tab moved into another window: it belongs to no group, and the page
+// has to be reloaded to show its new window (or closed if that window has one already)
+async function attachedPanoramaView(tabId, attachInfo) {
+
+	await addon.tabs.setGroupId(tabId, -1);
+
+	const others = await browser.tabs.query({windowId: attachInfo.newWindowId, url: core.getPanoramaViewURL()});
+
+	if (others.some(tab => tab.id != tabId)) {
+		browser.tabs.remove(tabId);
+	} else {
+		browser.tabs.reload(tabId);
+	}
+}
+
+
 async function attached(tabId, attachInfo) {
+
+	if (await isPanoramaViewTab(tabId)) {
+		return attachedPanoramaView(tabId, attachInfo);
+	}
 
 	const panoramaViewTab = await core.getPanoramaViewTab();
 
@@ -172,6 +222,10 @@ async function updated(tabId, changeInfo, tab) {
 		if (changeInfo.pinned == true) {
 			tab.groupId = -1;
 			addon.tabs.setGroupId(tabId, tab.groupId);
+		} else if (tab.url == core.getPanoramaViewURL()) {
+			// the overview tab never belongs to a group, pinned or not
+			tab.groupId = -1;
+			addon.tabs.setGroupId(tabId, tab.groupId);
 		} else {
 			const activeGroupId = await addon.tabGroups.getActiveId(tab.windowId);
 			addon.tabs.setGroupId(tabId, activeGroupId);
@@ -202,11 +256,12 @@ async function activated(activeInfo) {
 
 	const tab = await browser.tabs.get(activeInfo.tabId);
 
-	if (!tab.pinned) {
+	// the overview tab is handled like an unpinned tab, even when it is pinned
+	if (!tab.pinned || tab.url == core.getPanoramaViewURL()) {
 
 		// Set the window's active group to the new active tab's group
 		// (for a new tab, once the tabs.onCreated handler has assigned it)
-		let tabGroupId = await addon.tabs.getNewTabGroupId(activeInfo.tabId, 100); // random timeout
+		let tabGroupId = (tab.url == core.getPanoramaViewURL()) ? -1 : await addon.tabs.getNewTabGroupId(activeInfo.tabId, 100); // random timeout
 
 		if (tabGroupId != -1) {
 			// check if group exists, recreate it if Panorama View has no data for it
