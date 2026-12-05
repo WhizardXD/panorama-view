@@ -90,6 +90,17 @@ Behaviour changes to check by hand:
 
 ## Priority 2: readability and polish
 
+Status (branch `claude/priority-2-polish`, on top of priority 1). All of it
+still needs a check in a real Firefox; the overview and options pages have no
+test harness, so only their layout maths and the background code are tested.
+
+| Version | Issues | What changed |
+|---|---|---|
+| 0.10.6 | #181, #111 | "Text and tab size" option (100% to 200%) scales the overview through one CSS variable and the tile layout. Group and tab titles have more contrast. |
+| 0.10.7 | #153, #171, #144, #134, #164, #146, #108, #151, #157, #121 | Light and dark toolbar icons; list view scrolls; options to hide the "+" tiles, add custom CSS, show the group in the window title, and show a group count badge (all off by default); backups restore in order; file:/about: tabs come back as placeholder pages. |
+| none | #1, #44 | No code: list view covers #1; #44 is a design task. |
+
+
 | Issue | Problem | Fix | Size |
 |---|---|---|---|
 | #153, #171 | Toolbar icon is dark on dark or colorful themes | `gfx/icon.svg` uses `context-fill`, which Firefox only honours for Mozilla-signed add-ons. Ship `icon-light.svg` and `icon-dark.svg` with explicit fills and point `theme_icons` at them. | S |
@@ -131,6 +142,6 @@ Behaviour changes to check by hand:
 
 1. Test 0.10.0 by hand in Firefox 139+ and release it. It closes #158 and #167.
 2. Data-loss fixes: done in 0.10.1 to 0.10.5 (see above); test by hand.
-3. Quick wins: #153/#171 icon, #144/#134 scrolling, #108, #164, #147, #143.
+3. Quick wins: done in 0.10.6 and 0.10.7 (see above); test by hand.
 4. Re-test and close #163, #162, #141, #160, #1, #73.
 5. Features: auto-arrange (#62 and related), search (#78), context menu (#39).
