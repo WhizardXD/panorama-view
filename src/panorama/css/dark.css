@@ -12,6 +12,8 @@ body.dark {
 	--color-tab-overlay: rgba(0, 0, 0, 0.85);
 	--color-tab-hover: rgba(255, 255, 255, 0.3);
 	--color-tab-active: #45a1ff;
+
+	--color-search-match: #ffb84d;
 }
 
 .dark .tab .thumbnail {

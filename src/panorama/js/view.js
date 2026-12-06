@@ -8,6 +8,7 @@ import {html}  from './html.js'
 import * as theme  from '/common/theme.js'
 import * as events from './view.events.js'
 import * as drag   from './view.drag.js'
+import * as search from './view.search.js'
 import {reconcile, locate} from './reconcile.js'
 import {normalizeScale} from './layout.js'
 import {isRect, placeMissing, freeSpot, MIN_FREE} from '/common/arrange.js'
@@ -106,6 +107,7 @@ document.addEventListener('DOMContentLoaded', async() => {
 			viewLastAccessed = Date.now();
 		} else {
 			await reconcileTabNodes();
+			search.refresh(true);
 			await captureThumbnails();
 			browser.tabs.onUpdated.addListener(captureThumbnail, {properties: ['url', 'status']});
 		}
@@ -155,33 +157,8 @@ document.addEventListener('DOMContentLoaded', async() => {
 	});
 	// ----
 
-	// search
-	/*const search = document.querySelector('#search input');
-	let searchIndex = {};
-
-	search.addEventListener('focus', async function(event) {
-		const tabNodes = document.querySelectorAll('.tab');
-
-		await tabNodes.forEach(async(tabNode) => {
-			searchIndex[tabNode.id.substr(3)] = tabNode.querySelector('.title span').textContent.toLowerCase();
-		});
-	}, false);
-
-	search.addEventListener('input', async function(event) {
-		let hits = [];
-		for (const [id, title] of Object.entries(searchIndex)) {
-			if (title.includes(this.value.toLowerCase())) {
-				hits.push(id);
-			}
-		}
-		console.log(hits);
-	}, false);
-
-	search.addEventListener('keydown', function(event) {
-		if(event.keyCode == 13) {
-			search.blur();
-		}
-	}, false);*/
+	// search (Ctrl+F, "/" or just typing)
+	search.init();
 	// ----
 
 	// tab group events

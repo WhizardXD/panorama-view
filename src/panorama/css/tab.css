@@ -315,3 +315,18 @@ body.hide-new-tab-tiles .newtab {
 	max-width: calc(12px * var(--pv-scale));
 	max-height: calc(12px * var(--pv-scale));
 }
+
+
+/* search: the other tiles are dimmed, not hidden, so the layout and drag and drop stay the same */
+#groups.searching .tab:not(.search-match) {
+	opacity: 0.25;
+}
+
+#groups.searching .tab.search-match .container {
+	outline: 2px solid var(--color-search-match);
+}
+
+#groups.searching .tab.search-selected .container {
+	outline: 3px solid var(--color-search-match);
+	outline-offset: 1px;
+}

@@ -236,3 +236,9 @@
 .group[data-color="orange"] { --group-accent: #ff7139; }
 .group[data-color="pink"]   { --group-accent: #ff4aa2; }
 .group[data-color="grey"]   { --group-accent: #8f8f9d; }
+
+
+/* search: groups without a match */
+.group.search-nomatch {
+	opacity: 0.5;
+}

@@ -161,6 +161,18 @@
 	"pvCloseGroupConfirmation": {
 		"message": "Close the $1 $1{tab, tabs} in this Group?"
 	},
+	"pvSearchPlaceholder": {
+		"message": "Find tabs…"
+	},
+	"pvSearchCount": {
+		"message": "$1 of $2"
+	},
+	"pvSearchNoMatches": {
+		"message": "No matches"
+	},
+	"pvSearchHiddenMatches": {
+		"message": "Pinned and ungrouped tabs"
+	},
 
 	"placeholderExplanation": {
 		"message": "Firefox does not let add-ons open this kind of address. Copy the link and paste it into the address bar to open it."

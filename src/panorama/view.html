@@ -16,9 +16,16 @@
 		<script type="module" src="js/view.js"></script>
 	</head>
 	<body class="light">
-		<!--div id="search" class="hidden">
-			<input type="search" placeholder="Find tabs…" required>
-		</div-->
+		<div id="search" role="search" hidden>
+			<div class="bar">
+				<input type="search" autocomplete="off" spellcheck="false">
+				<span class="count" aria-live="polite"></span>
+			</div>
+			<div class="hidden-matches" hidden>
+				<div class="label"></div>
+				<ul></ul>
+			</div>
+		</div>
 		<div id="pinned"></div>
 		<div id="groups"></div>
 		<div id="groupless"></div>

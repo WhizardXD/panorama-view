@@ -4,6 +4,7 @@
 import {html}  from './html.js'
 import * as core from './view.js'
 import {isRect} from '/common/arrange.js'
+import * as search from './view.search.js'
 
 
 export async function groupCreated(group) {
@@ -27,6 +28,7 @@ export async function groupCreated(group) {
 			browser.sessions.setGroupValue(group.id, 'rect', html.groups.rectOf(tabGroupNode)).catch(error => {});
 		}
 		html.groups.fitTabs(tabGroupNode);
+		search.refresh();
 	}
 }
 
@@ -78,6 +80,7 @@ export async function tabCreated(tab) {
 
 			html.tabs.updateFavicon(tabNode, tab);
 			html.groups.fitTabs(tabGroupNode);
+			search.tabChanged(tab);
 		} finally {
 			creating.delete(tab.id);
 		}
@@ -89,6 +92,7 @@ export async function tabRemoved(tabId, removeInfo) {
 		for (const tabNode of document.querySelectorAll(`.tab[data-id="${tabId}"]`)) {
 			tabNode.remove();
 		}
+		search.tabRemoved(tabId);
 
 		html.tabs.setActive();
 		html.groups.fitTabs();
@@ -102,6 +106,7 @@ export async function tabUpdated(tabId, changeInfo, tab) {
 
 	if (core.viewWindowId == tab.windowId){
 		html.tabs.update(tabNode, tab);
+		search.tabChanged(tab); // title, URL, pinned or group (the tile is moved below)
 	}
 
 	// moved to another group from the tab strip
@@ -109,6 +114,7 @@ export async function tabUpdated(tabId, changeInfo, tab) {
 		if (core.viewWindowId == tab.windowId && html.groups.get(tab.groupId)) {
 			await html.tabs.insert(tabNode, tab);
 			html.groups.fitTabs();
+			search.refresh();
 		}
 		return;
 	}
@@ -122,6 +128,7 @@ export async function tabUpdated(tabId, changeInfo, tab) {
 			await html.tabs.insert(tabNode, tab);
 			html.groups.fitTabs();
 		}
+		search.refresh();
 	} else {
 		html.tabs.updateFavicon(tabNode, tab);
 	}
@@ -143,6 +150,7 @@ export async function tabMoved(tabId, moveInfo) {
 		await html.tabs.insert(tabNode, tab);
 
 		html.groups.fitTabs();
+		search.tabChanged(tab);
 	}
 }
 

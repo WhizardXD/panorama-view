@@ -158,7 +158,11 @@ export async function setActive() {
 	if (activeNode) activeNode.classList.remove('active');
 	if (tabNode) {
 		tabNode.classList.add('active');
-		tabNode.focus();
+		// don't take the focus from the search box or a group title being typed in
+		const focused = document.activeElement;
+		if (!focused || !['INPUT', 'TEXTAREA'].includes(focused.tagName)) {
+			tabNode.focus();
+		}
 	}
 }
 

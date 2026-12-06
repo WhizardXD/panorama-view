@@ -2,6 +2,9 @@
 :root {
 	/* "Size" option: multiplies the sizes of text, tiles and buttons (set by view.js) */
 	--pv-scale: 1;
+
+	/* outline of the tabs found by the search (dark.css has its own) */
+	--color-search-match: #d97f00;
 }
 
 html, body {
@@ -36,37 +39,130 @@ body {
 	grid-template-rows: [top] min-content [toolbar] auto [bottom];
 }
 
-/*#search {
-	margin: 0 7px
+/* tab search: floats over the groups so the layout doesn't move */
+#search {
+	width: min(calc(420px * var(--pv-scale)), calc(100% - 16px));
+
+	padding: calc(6px * var(--pv-scale));
+	box-sizing: border-box;
+
+	position: fixed;
+	top: calc(8px * var(--pv-scale));
+	left: 50%;
+	transform: translateX(-50%);
+
+	z-index: 2147483000; /* above the groups, which stack by last access */
+
+	border-radius: calc(8px * var(--pv-scale));
+
+	background-color: var(--color-group);
+	outline: 1px solid var(--color-group-border);
+	box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.25);
+
+	color: var(--color-group-text);
+	font-size: calc(12px * var(--pv-scale));
+}
+
+#search[hidden], #search [hidden] {
+	display: none;
+}
+
+#search .bar {
+	display: flex;
+	align-items: center;
+	gap: calc(8px * var(--pv-scale));
 }
 
 #search input {
-	width: 100%;
-	max-width: 40ch;
-	height: 28px;
+	-moz-appearance: none;
 
-	margin: 8px auto 3px;
-	padding: 0 8px;
+	min-width: 0;
+	height: calc(26px * var(--pv-scale));
 
-	display: block;
+	margin: 0;
+	padding: 0 calc(8px * var(--pv-scale));
+	box-sizing: border-box;
 
-	border-radius: 6px;
-	border: none;
+	flex: 1;
 
-	background-color: var(--color-group-background);
+	border: 1px solid var(--color-group-border);
+	border-radius: calc(5px * var(--pv-scale));
 
-	color: var(--color-text);
+	background-color: var(--color-tab);
 
-	transition: height 300ms ease-in-out, margin 300ms ease-in-out, opacity 300ms ease-in-out;
+	color: var(--color-tab-text);
+	font-family: inherit;
+	font-size: calc(13px * var(--pv-scale));
 }
 
-#search.hidden input {
-	height: 0px;
+#search input:focus {
+	outline: 2px solid var(--color-tab-active);
+	outline-offset: -1px;
+}
 
-	margin: 0px auto 0px;
+#search .count {
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+	opacity: 0.8;
+}
 
-	opacity: 0;
-}*/
+#search .count:empty {
+	display: none;
+}
+
+#search .hidden-matches .label {
+	margin: calc(8px * var(--pv-scale)) calc(4px * var(--pv-scale)) calc(4px * var(--pv-scale));
+	opacity: 0.8;
+}
+
+#search .hidden-matches ul {
+	max-height: 30vh;
+
+	margin: 0;
+	padding: 2px;
+
+	overflow-y: auto;
+
+	list-style: none;
+}
+
+#search .hidden-matches li {
+	height: calc(22px * var(--pv-scale));
+
+	padding: 0 calc(4px * var(--pv-scale));
+
+	display: flex;
+	align-items: center;
+	gap: calc(6px * var(--pv-scale));
+
+	border-radius: calc(4px * var(--pv-scale));
+
+	cursor: default;
+}
+
+#search .hidden-matches li:hover {
+	background-color: var(--color-tab-hover);
+}
+
+#search .hidden-matches li.search-selected {
+	outline: 2px solid var(--color-search-match);
+}
+
+#search .hidden-matches .favicon {
+	width: calc(16px * var(--pv-scale));
+	height: calc(16px * var(--pv-scale));
+	flex: none;
+}
+
+#search .hidden-matches .favicon:not([src]) {
+	visibility: hidden;
+}
+
+#search .hidden-matches .title {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: "..";
+}
 
 #pinned, #groupless {
 	display: none;
