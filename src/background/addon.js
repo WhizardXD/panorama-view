@@ -23,6 +23,14 @@ export const addon = {
 	}
 };
 
+async function activateGroup(groupId) {
+	const group = (await tabGroups.query({id: groupId}))[0];
+	if (!group) return false;
+	if (await native.activateGroup(group.windowId, groupId)) return true;
+	await tabs.create({active: true, groupId: groupId, windowId: group.windowId});
+	return true;
+}
+
 function handleActions(message, sender, sendResponse) {
 
 	if (!message.action) return;
@@ -97,6 +105,12 @@ function handleActions(message, sender, sendResponse) {
 			break;
 		}
 		// ----
+
+		// switch to a group: its most recently used tab, or a new tab if it is empty
+		case 'addon.tabGroups.activate': {
+			response = activateGroup(message.groupId);
+			break;
+		}
 
 		// backup actions
 		case 'addon.backup.create': {

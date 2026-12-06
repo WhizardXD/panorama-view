@@ -39,7 +39,8 @@ export let options = {
 	listView:      false,
 	scale:         1, // "Size" option as a factor
 	hideNewTabTiles: false,
-	groupNumbers:  false  // number the groups and show buttons to reorder them
+	groupNumbers:  false, // number the groups and show buttons to reorder them
+	clickToActivate: false
 };
 
 // the CSS sizes are multiplied by --pv-scale
@@ -78,6 +79,9 @@ document.addEventListener('DOMContentLoaded', async() => {
 		options.groupNumbers = storage.groupNumbers;
 	}
 	document.body.classList.toggle('group-numbers', options.groupNumbers);
+	if (storage.hasOwnProperty('clickToActivate')) {
+		options.clickToActivate = storage.clickToActivate;
+	}
 	// ----
 
 	theme.set(options.themeOverride);
@@ -146,6 +150,9 @@ document.addEventListener('DOMContentLoaded', async() => {
 				if (message.data.hasOwnProperty('viewScale')) {
 					setScale(message.data.viewScale);
 					html.groups.fitTabs();
+				}
+				if (message.data.hasOwnProperty('clickToActivate')) {
+					options.clickToActivate = message.data.clickToActivate;
 				}
 				if (message.data.hasOwnProperty('hideNewTabTiles')) {
 					options.hideNewTabTiles = message.data.hideNewTabTiles;

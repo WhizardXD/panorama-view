@@ -76,6 +76,25 @@ export const scenarios = {
 		assert.ok(tabOf(w, 'https://after.example/'), 'restore continued');
 	},
 
+	// a broken entry in a backup file skips only that entry, not the whole window
+	async brokenEntries() {
+		setup();
+		b._addWindow();
+		await boot();
+		const backup = await import(SRC + 'backup.js');
+		const before = new Set(b._tabs.map(x => x.windowId));
+		const data = backupOf([null, t('https://pin.example/')], [
+			null,
+			{title: 'A', color: 'red', rect: {x: 0, y: 0, w: 0.5, h: 0.5}, tabs: [null, 7, t('https://a.example/')]},
+		]);
+		assert.equal(await backup.open(data), undefined);
+		await sleep(300);
+		const [w2] = newWindows(before);
+		assert.ok(w2, 'window restored');
+		assert.deepEqual(groupsOf(w2).map(g => g.title), ['A']);
+		assert.ok(tabOf(w2, 'https://a.example/'), 'good tab restored');
+		assert.ok(tabOf(w2, 'https://pin.example/'), 'good pinned tab restored');
+	},
 	async roundTrip() {
 		setup();
 		const w = b._addWindow();

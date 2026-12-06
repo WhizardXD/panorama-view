@@ -37,6 +37,9 @@
 	"pvMoveGroupLater": {
 		"message": "Move later"
 	},
+	"moveTabToNewGroup": {
+		"message": "New Group"
+	},
 
 
 	"optionKeyboardShortcuts": {
@@ -102,6 +105,9 @@
 	},
 	"optionHideNewTabTiles": {
 		"message": "Hide the \"+\" new tab tiles (double-click empty space in a group to open a new tab)"
+	},
+	"optionClickToActivate": {
+		"message": "Click a group to switch to it (activates its most recently used tab)"
 	},
 	"optionTabBarMode": {
 		"message": "Inactive groups in the tab bar"

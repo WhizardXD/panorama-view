@@ -231,7 +231,9 @@ async function nativeGroupUpdated(nativeGroup) {
 }
 
 
-async function activateGroup(windowId, groupId) {
+// activates the group's most recently used tab (which switches to the group);
+// false if the group has no tabs
+export async function activateGroup(windowId, groupId) {
 	const tabs = await browser.tabs.query({windowId: windowId});
 
 	let groupTabs = [];
@@ -240,12 +242,13 @@ async function activateGroup(windowId, groupId) {
 			groupTabs.push(tab);
 		}
 	}));
-	if (groupTabs.length == 0) return;
+	if (groupTabs.length == 0) return false;
 
 	groupTabs.sort((a, b) => b.lastAccessed - a.lastAccessed);
 
 	// the tabs.onActivated handler makes the group active and updates the tab strip
 	await browser.tabs.update(groupTabs[0].id, {active: true});
+	return true;
 }
 
 

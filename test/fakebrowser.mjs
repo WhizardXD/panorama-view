@@ -38,7 +38,7 @@ export function makeBrowser({nativeGroups = true, setTabValueDelay = 0, insertAf
 	}
 	function pub(t) {
 		const o = {id: t.id, windowId: t.windowId, index: t.index, url: t.url, title: t.title, pinned: t.pinned,
-			hidden: t.hidden, active: t.active, lastAccessed: t.lastAccessed, cookieStoreId: t.cookieStoreId || 'firefox-default', discarded: !!t.discarded, highlighted: t.active, successorTabId: t.successorTabId ?? -1, status: t.status ?? 'complete'};
+			hidden: t.hidden, active: t.active, lastAccessed: t.lastAccessed, cookieStoreId: t.cookieStoreId || 'firefox-default', discarded: !!t.discarded, highlighted: t.active || !!t.highlighted, successorTabId: t.successorTabId ?? -1, status: t.status ?? 'complete'};
 		if (nativeGroups) o.groupId = t.groupId;
 		if (t.openerTabId != undefined) o.openerTabId = t.openerTabId;
 		return o;
@@ -123,6 +123,7 @@ export function makeBrowser({nativeGroups = true, setTabValueDelay = 0, insertAf
 				if (q.currentWindow) r = r.filter(t => t.windowId == [...windows.keys()][0]);
 				if (q.active != undefined) r = r.filter(t => t.active == q.active);
 				if (q.url) r = r.filter(t => t.url == q.url);
+				if (q.highlighted != undefined) r = r.filter(t => (t.active || !!t.highlighted) == q.highlighted);
 				return r.map(pub);
 			},
 			get: async (id) => { const t = tabs.find(t => t.id == id); if (!t) throw Error('no tab'); return pub(t); },
@@ -240,7 +241,14 @@ export function makeBrowser({nativeGroups = true, setTabValueDelay = 0, insertAf
 		contextualIdentities: {
 			get: async (id) => { const c = containers.get(id); if (!c) throw Error('Invalid contextual identity: ' + id); return clone(c); },
 		},
-		menus: {create: () => {}, onClicked: ev(), onShown: ev(), onHidden: ev()},
+		menus: {
+			// records the menu tree for tests: items (id -> properties), calls (create/update/remove/refresh)
+			create: (props) => { b._menus.items.set(props.id, {...props}); b._menus.calls.push(['create', props.id]); return props.id; },
+			update: async (id, props) => { Object.assign(b._menus.items.get(id) || {}, props); b._menus.calls.push(['update', id, props]); },
+			remove: async (id) => { b._menus.items.delete(id); for (const [k, v] of b._menus.items) if (v.parentId == id) b._menus.items.delete(k); b._menus.calls.push(['remove', id]); },
+			refresh: async () => { b._menus.calls.push(['refresh']); },
+			onClicked: ev(), onShown: ev(), onHidden: ev(),
+		},
 		commands: {onCommand: ev()},
 		browserAction: {
 			onClicked: ev(),
@@ -461,6 +469,10 @@ export function makeBrowser({nativeGroups = true, setTabValueDelay = 0, insertAf
 		b.tabs.onAttached.fire(tabId, {newWindowId: windowId, newPosition: t.index});
 	};
 	b._containers = containers;
+	b._menus = {items: new Map(), calls: []};
+	// fire a menus event and wait for the (async) listeners
+	b._menuEvent = async (name, ...args) => { await Promise.all(b.menus[name].listeners.map(f => f(...args))); };
+	b._highlight = (ids) => { for (const t of tabs) t.highlighted = ids.includes(t.id); };
 	b._sleep = sleep;
 	return b;
 }

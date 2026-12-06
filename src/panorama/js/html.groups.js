@@ -80,9 +80,46 @@ export function create(group) {
 		}
 	}, false);
 
+	// click a group to switch to it (option). A click must not be the end of a
+	// move, and it waits out the double click interval where a double click
+	// does something (renaming; opening a tab with the "+" tile hidden).
+	let downX = 0, downY = 0, activateTimer = undefined;
+
+	node.addEventListener('mousedown', function(event) {
+		downX = event.clientX;
+		downY = event.clientY;
+	}, true);
+
+	const cancelActivate = function() {
+		clearTimeout(activateTimer);
+		activateTimer = undefined;
+	};
+
+	const clickActivate = function(event, delay) {
+		cancelActivate();
+		if (!options.clickToActivate || event.button != 0 || event.detail > 1) return;
+		if (Math.abs(event.clientX - downX) > 3 || Math.abs(event.clientY - downY) > 3) return;
+
+		if (delay) {
+			activateTimer = setTimeout(() => tabGroups.activate(group.id), 300);
+		} else {
+			tabGroups.activate(group.id);
+		}
+	};
+
+	header.addEventListener('click', function(event) {
+		if (editing || event.target == input || close.contains(event.target) || order.contains(event.target)) return;
+		clickActivate(event, true);
+	}, false);
+
+	header.addEventListener('dblclick', cancelActivate, true);
+
 	tabs.addEventListener('click', function(event) {
 		event.stopPropagation();
+		if (event.target == tabs) clickActivate(event, options.hideNewTabTiles);
 	}, false);
+
+	tabs.addEventListener('dblclick', cancelActivate, true);
 
 	// with the new tab tile hidden, double click on empty space in the group opens a new tab
 	tabs.addEventListener('dblclick', async function(event) {

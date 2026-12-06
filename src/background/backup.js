@@ -132,6 +132,8 @@ async function containerExists(cookieStoreId) {
 // otherwise insert them next to the active tab (reversing the order)
 async function restoreTab(_tab, windowId, tabGroupId, containers, index) {
 
+	if (!_tab || typeof _tab != 'object') return undefined; // a broken entry skips only itself
+
 	let url = restorableUrl(_tab.url);
 
 	if (!url) {
@@ -221,6 +223,7 @@ export async function open(backup) {
 
 				let z = 0;
 				for (const _tabGroup of (_window.tabGroups || [])) {
+					if (!_tabGroup || typeof _tabGroup != 'object') continue; // broken entry
 					// without a (valid) rect, the group is put where it covers no other group
 					const tabGroup = await addon.tabGroups.create({
 						windowId:     window.id,

@@ -205,6 +205,15 @@ document.addEventListener('DOMContentLoaded', async() => {
 		await browser.storage.local.set({hideNewTabTiles: e.target.checked});
 		browser.runtime.sendMessage({event: 'addon.options.onUpdated', data: {hideNewTabTiles: e.target.checked}});
 	});
+
+	const clickToActivate = document.getElementById('clickToActivate');
+
+	clickToActivate.checked = storage.clickToActivate === true;
+
+	clickToActivate.addEventListener('change', async(e) => {
+		await browser.storage.local.set({clickToActivate: e.target.checked});
+		browser.runtime.sendMessage({event: 'addon.options.onUpdated', data: {clickToActivate: e.target.checked}});
+	});
 	// ----
 
 	// arranging groups (handled by the background page)

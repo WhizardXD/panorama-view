@@ -49,10 +49,15 @@ export async function toggleVisibleTabs(windowId, activeGroupId, noTabSelected) 
 	}));
 
 	if (noTabSelected) {
-		showTabs.sort((tabA, tabB) => {
-			return tabB.lastAccessed - tabA.lastAccessed;
-		});
-		browser.tabs.update(showTabs[0].id, {active: true});
+		if (showTabs.length == 0) {
+			// an empty group (e.g. reached with Next/Previous Tab Group): open a tab in it, like its "+" tile
+			await addon.tabs.create({active: true, windowId: windowId, groupId: activeGroupId});
+		} else {
+			showTabs.sort((tabA, tabB) => {
+				return tabB.lastAccessed - tabA.lastAccessed;
+			});
+			browser.tabs.update(showTabs[0].id, {active: true});
+		}
 	}
 
 	if (native.getMode() == native.MODE_COLLAPSE) {

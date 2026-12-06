@@ -15,6 +15,7 @@ import * as badge  from './badge.js'
 
 import * as windowTitle from './windowTitle.js'
 import * as newTabView  from './newTabView.js'
+import * as menus from './menus.js'
 
 
 
@@ -175,50 +176,7 @@ async function init() {
 	// ----
 
 	// move tab to group menu
-	/*browser.menus.create({
-		id:       'moveTabToGroup',
-		title:    browser.i18n.getMessage('moveTabToGroup'),
-		contexts: ['tab']
-	});
-
-	let groupList = [];
-
-	browser.menus.onShown.addListener(async(info, clickedTab) => {
-		if (info.menuIds.includes('moveTabToGroup')) {
-			let groups = await addon.tabGroups.query();
-
-			groups = groups.sort((a, b) => a.title.localeCompare(b.title));
-
-			groups.forEach((group, i) => {
-				browser.menus.create({
-					parentId: 'moveTabToGroup',
-					id:       `group ${i}`,
-					title:    group.title,
-					onclick:  async() => {
-						const tabs = await addon.tabs.query({highlighted: true});
-						let tabIds = [];
-						tabs.forEach((tab) => {
-							tabIds.push(tab.id);
-						});
-						if (tabIds.length == 1 && tabIds[0] != clickedTab.id) tabIds[0] = clickedTab.id;
-						if (!tabIds.includes(clickedTab.id)) tabIds.push(clickedTab.id);
-						await addon.tabs.move(tabIds, {index: -1, windowId: group.windowId, groupId: group.id});
-						browser.tabs.hide(tabIds);
-					}
-				});
-				groupList.push(`group ${i}`);
-			});
-
-			browser.menus.refresh()
-		}
-	});
-
-	browser.menus.onHidden.addListener(() => {
-		groupList.forEach((groupId, i) => {
-			browser.menus.remove(groupId);
-		});
-		groupList = [];
-	});*/
+	menus.setup();
 	// ----
 
 	// remove any panorama views there might be, we need a fresh connection to handle messages

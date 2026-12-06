@@ -167,6 +167,21 @@ export const scenarios = {
 		assert.equal(activeTabGroup(), 1);
 	},
 
+	// Next/Previous onto an empty group opens a tab in it (it used to throw)
+	async nextOntoEmptyGroup() {
+		setup();
+		const {w} = existingPanorama();
+		await boot();
+		assert.deepEqual(ids(w), [1, 2, 3, 4]);
+		await command('next_group'); // 1 -> 2
+		await command('next_group'); // 2 -> 3 "Empty"
+		await sleep(300);
+		assert.equal(b._winValues.get(w).activeGroup, 3);
+		const tab = b._tabs.find(t => t.active && t.windowId == w);
+		assert.equal(pv(tab.id), 3, 'a new active tab in the empty group');
+		assert.equal(tab.hidden, false);
+	},
+
 	async moveGroupPersistsAndChangesNext() {
 		setup();
 		const {w} = existingPanorama();

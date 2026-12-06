@@ -72,6 +72,13 @@ export const tabGroups = {
 			info:    queryInfo
 		});
 	},
+	// switches to the group (its most recently used tab; a new tab if it is empty)
+	activate: (groupId) => {
+		return browser.runtime.sendMessage(panoramaViewId, {
+			action: 'addon.tabGroups.activate',
+			groupId: groupId
+		});
+	},
 	remove: (groupId) => {
 		return browser.runtime.sendMessage(panoramaViewId, {
 			action: 'browser.tabGroups.remove',
