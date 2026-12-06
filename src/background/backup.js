@@ -3,6 +3,7 @@
 
 import {addon} from './addon.js';
 import {originalOf, placeholderTarget, placeholderUrl} from '/common/placeholder.js';
+import {isRect, placeMissing} from '/common/arrange.js';
 
 
 export async function create(appId) {
@@ -46,10 +47,14 @@ export async function create(appId) {
 			}
 		}
 
-		for (const group of groups) {
+		// groups never shown in the overview have no rect yet: give them one
+		// that doesn't cover the others
+		let rects = await Promise.all(groups.map(group => addon.tabGroups.getGroupValue(group.id, 'rect', browser.runtime.id).catch(error => undefined)));
+		rects = placeMissing(rects);
 
-			let rect = await addon.tabGroups.getGroupValue(group.id, 'rect', browser.runtime.id).catch(error => undefined);
-			if (!rect) rect = {x: 0, y: 0, w: 0.5, h: 0.5};
+		for (const [i, group] of groups.entries()) {
+
+			const rect = rects[i];
 
 			let tabGroup = {
 				title: group.title,
@@ -216,13 +221,14 @@ export async function open(backup) {
 
 				let z = 0;
 				for (const _tabGroup of (_window.tabGroups || [])) {
+					// without a (valid) rect, the group is put where it covers no other group
 					const tabGroup = await addon.tabGroups.create({
 						windowId:     window.id,
 						title:        _tabGroup.title,
 						color:        _tabGroup.color,
+						rect:         isRect(_tabGroup.rect) ? _tabGroup.rect : undefined,
 						lastAccessed: z
 					});
-					await addon.tabGroups.setGroupValue(tabGroup.id, 'rect', _tabGroup.rect, browser.runtime.id);
 
 					z++;
 

@@ -56,6 +56,14 @@ function handleActions(message, sender, sendResponse) {
 			response = addon.tabGroups.update(message.groupId, message.info);
 			break;
 		}
+		case 'addon.tabGroups.setViewSize': {
+			addon.tabGroups.setViewSize(message.windowId ?? sender.tab.windowId, message.view);
+			break;
+		}
+		case 'addon.tabGroups.arrange': {
+			response = addon.tabGroups.arrange(message.windowId ?? sender.tab.windowId, message.view);
+			break;
+		}
 
 		case 'browser.tabs.create': {
 			response = addon.tabs.create(message.info);

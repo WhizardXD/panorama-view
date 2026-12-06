@@ -235,6 +235,16 @@ export async function resize(node, rect) {
 	node.style.height = (rect.h * 100) + '%';
 }
 
+// the rect a group node is shown at (see resize)
+export function rectOf(node) {
+	return {
+		x: parseFloat(node.style.left)   / 100,
+		y: parseFloat(node.style.top)    / 100,
+		w: parseFloat(node.style.width)  / 100,
+		h: parseFloat(node.style.height) / 100
+	};
+}
+
 export async function stack(node, tabGroup) {
 	const tabGroupId = parseInt(node.dataset.id);
 

@@ -10,6 +10,7 @@ import * as events from './view.events.js'
 import * as drag   from './view.drag.js'
 import {reconcile, locate} from './reconcile.js'
 import {normalizeScale} from './layout.js'
+import {isRect, placeMissing, freeSpot, MIN_FREE} from '/common/arrange.js'
 
 
 export let viewWindowId = undefined;
@@ -76,6 +77,14 @@ document.addEventListener('DOMContentLoaded', async() => {
 	await initializeTabGroupNodes();
 	await initializeTabNodes();
 
+	// "Arrange groups" (menu of the overview and of the toolbar button) needs the overview's size
+	reportViewSize();
+	let resizeTimer;
+	window.addEventListener('resize', () => {
+		clearTimeout(resizeTimer);
+		resizeTimer = setTimeout(reportViewSize, 250);
+	});
+
 	captureThumbnails();
 
 	// view events
@@ -130,6 +139,13 @@ document.addEventListener('DOMContentLoaded', async() => {
 					options.hideNewTabTiles = message.data.hideNewTabTiles;
 					document.body.classList.toggle('hide-new-tab-tiles', options.hideNewTabTiles);
 					html.groups.fitTabs();
+				}
+				break;
+			}
+			// groups arranged (the toolbar button, or "Arrange groups automatically")
+			case 'addon.tabGroups.onArranged': {
+				if (message.windowId == viewWindowId) {
+					showArranged(message.groups);
 				}
 				break;
 			}
@@ -206,13 +222,16 @@ async function initializeTabGroupNodes() {
 
 	const groups = await tabGroups.query({windowId: viewWindowId});
 
-	await Promise.all(groups.map(async(group) => {
+	const saved = await Promise.all(groups.map(group => browser.sessions.getGroupValue(group.id, 'rect')));
+
+	// groups without a place yet go where they cover no other group
+	const rects = placeMissing(saved, {min: minFreeSize()});
+
+	await Promise.all(groups.map(async(group, i) => {
 		const tabGroupNode = html.groups.create(group);
 
-		let rect = await browser.sessions.getGroupValue(group.id, 'rect');
-
-		if (!rect) {
-			rect = {x: 0, y: 0, w: 0.5, h: 0.5};
+		const rect = rects[i];
+		if (!isRect(saved[i])) {
 			await browser.sessions.setGroupValue(group.id, 'rect', rect);
 		}
 
@@ -221,6 +240,62 @@ async function initializeTabGroupNodes() {
 
 		document.getElementById('groups').appendChild(tabGroupNode);
 	}));
+}
+
+
+// the smallest group (min-width / min-height of .group in group.css), as
+// fractions of the overview
+function minGroupSize() {
+	const groupsNode = document.getElementById('groups');
+	return {
+		w: Math.min(1, 100 * options.scale / Math.max(1, groupsNode.clientWidth)),
+		h: Math.min(1, 80 * options.scale / Math.max(1, groupsNode.clientHeight)),
+	};
+}
+
+// the smallest free area worth putting a new group in
+function minFreeSize() {
+	const min = minGroupSize();
+	return {w: Math.max(MIN_FREE.w, min.w), h: Math.max(MIN_FREE.h, min.h)};
+}
+
+// a place for a new group, where it covers no other group if there's room
+export function newGroupRect(exceptNode) {
+	const rects = [...document.querySelectorAll('#groups > .group')]
+		.filter(node => node != exceptNode)
+		.map(node => html.groups.rectOf(node));
+	return freeSpot(rects, {min: minFreeSize()});
+}
+
+
+// "Arrange groups" runs in the background page (from the menus), which lays the
+// groups out in a grid for the overview's shape and stores their rects like
+// moving a group does; it sends addon.tabGroups.onArranged back
+function reportViewSize() {
+	const groupsNode = document.getElementById('groups');
+	if (groupsNode.clientWidth == 0 || groupsNode.clientHeight == 0) return;
+	const min = minGroupSize();
+
+	browser.runtime.sendMessage({
+		action:   'addon.tabGroups.setViewSize',
+		windowId: viewWindowId,
+		view: {
+			aspect: groupsNode.clientWidth / groupsNode.clientHeight,
+			minW:   min.w,
+			minH:   min.h,
+		}
+	}).catch(() => {});
+}
+
+function showArranged(groups) {
+	if (!Array.isArray(groups)) return;
+	for (const {id, rect} of groups) {
+		const node = html.groups.get(id);
+		if (node && isRect(rect)) {
+			html.groups.resize(node, rect);
+		}
+	}
+	html.groups.fitTabs();
 }
 
 

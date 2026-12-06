@@ -10,6 +10,7 @@ import * as badge from './badge.js'
 import * as closedWindows from './closedWindows.js'
 
 import Mutex from '/common/mutex.js'
+import * as layout from '/common/arrange.js'
 
 // internal
 let groupUuid = 0;
@@ -63,6 +64,36 @@ function sanitizeGroup(group) {
 
 		lastAccessed:  group.lastAccessed, // temporary
 	}
+}
+
+// the group's position in the overview, as the overview stores it with
+// browser.sessions.setGroupValue(groupId, 'rect', rect)
+function groupRect(group) {
+	const value = group.sessionStorage?.[browser.runtime.id]?.rect;
+	if (value == undefined) return undefined;
+	try {
+		const rect = JSON.parse(value);
+		return layout.isRect(rect) ? rect : undefined;
+	} catch (error) {
+		return undefined;
+	}
+}
+
+function setGroupRect(group, rect) {
+	if (!group.sessionStorage) group.sessionStorage = {};
+	if (!group.sessionStorage[browser.runtime.id]) group.sessionStorage[browser.runtime.id] = {};
+	group.sessionStorage[browser.runtime.id].rect = JSON.stringify(rect);
+}
+
+// a place for a new group of the window, where it doesn't cover the others
+// if there's room (call with groupLock held)
+function newGroupRect(windowId) {
+	return layout.freeSpot(groups.filter(group => group.windowId == windowId).map(groupRect).filter(Boolean));
+}
+
+// option "Arrange groups automatically" (off by default)
+async function autoArrangeEnabled() {
+	return (await browser.storage.local.get('autoArrangeGroups').catch(() => ({}))).autoArrangeGroups === true;
 }
 // ----
 
@@ -325,12 +356,28 @@ export async function create(info = {}, currentWindowId, options = {}) {
 		lastAccessed: Date.now(), // temporary
 	};
 
+	// a rect given (backup restore) is kept; otherwise the group goes where it
+	// covers no other group, or, with "Arrange groups automatically", last in
+	// the grid
+	const givenRect = layout.isRect(info.rect);
+	const autoArrange = !givenRect && !backup.opening && await autoArrangeEnabled();
+
 	let unlock = await groupLock.lock();
+
+	if (givenRect) {
+		setGroupRect(group, {x: info.rect.x, y: info.rect.y, w: info.rect.w, h: info.rect.h});
+	} else if (!autoArrange) {
+		setGroupRect(group, newGroupRect(group.windowId));
+	}
 
 	groups.push(group);
 	await saveGroups();
 
 	await unlock();
+
+	if (autoArrange) {
+		await arrange(group.windowId);
+	}
 
 	if (options.activate !== false) {
 		await setActiveId(group.windowId, group.id);
@@ -392,10 +439,19 @@ export async function recover(groupId, windowId, nativeGroupId) {
 		groupUuid = groupId;
 	}
 
+	const autoArrange = await autoArrangeEnabled();
+	if (!autoArrange) {
+		setGroupRect(group, newGroupRect(windowId));
+	}
+
 	groups.push(group);
 	await saveGroups();
 
 	await unlock();
+
+	if (autoArrange) {
+		await arrange(windowId);
+	}
 
 	native.schedule(windowId);
 	badge.schedule(windowId);
@@ -492,9 +548,82 @@ export async function remove(groupId) {
 
 	if (windowGroups == undefined) {
 		await create({windowId: group.windowId});
+	} else if (await autoArrangeEnabled()) {
+		await arrange(group.windowId);
 	}
 
 	return groupId;
+}
+
+
+// Arrange groups: lays the window's groups out in a grid that fills the
+// overview, in the reading order of their current places (so arranging twice
+// changes nothing, and groups stay near their neighbours). With the option
+// "arrangeByTabCount", groups with more tabs get more room.
+//
+// view: what the overview knows about itself: aspect (width / height) and
+// minW / minH (the smallest group, as fractions). It's kept for arranging
+// automatically while the overview is closed.
+const viewSizes = new Map(); // window ID -> {aspect, minW, minH}
+
+// the overview's shape and smallest group size, for arrange()
+export function setViewSize(windowId, view = {}) {
+	if (Number.isFinite(view.aspect) && view.aspect > 0) {
+		viewSizes.set(windowId, {
+			aspect: view.aspect,
+			minW:   Number.isFinite(view.minW) ? Math.min(Math.max(view.minW, 0), 1) : 0,
+			minH:   Number.isFinite(view.minH) ? Math.min(Math.max(view.minH, 0), 1) : 0,
+		});
+	}
+}
+
+export async function arrange(windowId, view = {}) {
+
+	setViewSize(windowId, view);
+
+	let size = viewSizes.get(windowId);
+	if (!size) {
+		const window = await browser.windows.get(windowId).catch(() => ({}));
+		const aspect = (window.width > 0 && window.height > 0) ? window.width / window.height : layout.DEFAULT_ASPECT;
+		size = {aspect: aspect, minW: 0, minH: 0};
+	}
+
+	const byTabCount = (await browser.storage.local.get('arrangeByTabCount').catch(() => ({}))).arrangeByTabCount === true;
+
+	let tabCounts = new Map(); // group ID -> number of tabs
+	if (byTabCount) {
+		const tabs = await browser.tabs.query({windowId: windowId}).catch(() => []);
+		await Promise.all(tabs.map(async(tab) => {
+			if (tab.pinned) return;
+			const groupId = await addon_tabs.getGroupId(tab.id).catch(() => undefined);
+			tabCounts.set(groupId, (tabCounts.get(groupId) || 0) + 1);
+		}));
+	}
+
+	let unlock = await groupLock.lock();
+
+	const ordered = layout.readingOrder(groups.filter(group => group.windowId == windowId), groupRect);
+	const rects   = layout.gridLayout(ordered.length, {
+		aspect:  size.aspect,
+		weights: byTabCount ? ordered.map(group => tabCounts.get(group.id) || 0) : undefined,
+		minW:    size.minW,
+		minH:    size.minH,
+	});
+
+	let result = [];
+	ordered.forEach((group, i) => {
+		setGroupRect(group, rects[i]);
+		result.push({id: group.id, rect: rects[i]});
+	});
+
+	if (result.length > 0) await saveGroups();
+
+	await unlock();
+
+	const sending = browser.runtime.sendMessage({event: 'addon.tabGroups.onArranged', windowId: windowId, groups: result});
+	      sending.catch(error => {});
+
+	return result;
 }
 
 

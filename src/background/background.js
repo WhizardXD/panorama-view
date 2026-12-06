@@ -136,9 +136,26 @@ async function init() {
 		contexts: ['browser_action']
 	});
 
+	// "Arrange groups" (#62): on the toolbar button and in the overview's own context menu
+	browser.menus.create({
+		id:       'arrangeGroups',
+		title:    browser.i18n.getMessage('arrangeGroups'),
+		contexts: ['browser_action']
+	});
+	browser.menus.create({
+		id:                  'arrangeGroupsView',
+		title:               browser.i18n.getMessage('arrangeGroups'),
+		contexts:            ['page'],
+		documentUrlPatterns: [core.getPanoramaViewURL()]
+	});
+
 	browser.menus.onClicked.addListener(async(info, tab) => {
 		if (info.menuItemId == 'newTabGroup') {
 			const group = await addon.tabGroups.create({populate: true}, (await browser.windows.getCurrent()).id);
+		}
+		if (info.menuItemId == 'arrangeGroups' || info.menuItemId == 'arrangeGroupsView') {
+			const windowId = tab ? tab.windowId : (await browser.windows.getCurrent()).id;
+			await addon.tabGroups.arrange(windowId);
 		}
 	});
 	// ----

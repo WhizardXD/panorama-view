@@ -197,6 +197,18 @@ document.addEventListener('DOMContentLoaded', async() => {
 	});
 	// ----
 
+	// arranging groups (handled by the background page)
+	for (const key of ['autoArrangeGroups', 'arrangeByTabCount']) {
+		const checkbox = document.getElementById(key);
+
+		checkbox.checked = storage[key] === true;
+
+		checkbox.addEventListener('change', async(e) => {
+			await browser.storage.local.set({[key]: e.target.checked});
+		});
+	}
+	// ----
+
 	// tab bar mode (needs Firefox's native tab groups)
 	const tabBarMode = document.getElementById('tabBarMode');
 

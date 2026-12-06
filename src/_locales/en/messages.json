@@ -64,6 +64,15 @@
 	"optionCustomCSSDescription": {
 		"message": "Applied to the Panorama View page."
 	},
+	"optionAutoArrangeGroups": {
+		"message": "Arrange groups automatically when a group is added or removed"
+	},
+	"optionArrangeByTabCount": {
+		"message": "Give groups with more tabs more room when arranging groups"
+	},
+	"arrangeGroups": {
+		"message": "Arrange groups"
+	},
 	"optionHideNewTabTiles": {
 		"message": "Hide the \"+\" new tab tiles (double-click empty space in a group to open a new tab)"
 	},

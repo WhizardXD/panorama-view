@@ -15,6 +15,7 @@ import * as backup    from './backup.js'
 
 import Mutex from '/common/mutex.js'
 import {originalOf} from '/common/placeholder.js'
+import {placeMissing} from '/common/arrange.js'
 
 export const MAX_CLOSED_WINDOWS = 10;
 const SNAPSHOT_DELAY    = 2000;  // ms after the last change
@@ -125,10 +126,14 @@ async function snapshot(windowId) {
 	let tabGroupsData = [];
 	let tabCount      = pinnedTabs.length;
 
-	for (const group of groups) {
+	// groups never shown in the overview have no rect yet: give them one that
+	// doesn't cover the others
+	let rects = await Promise.all(groups.map(group => tabGroups.getGroupValue(group.id, 'rect', browser.runtime.id).catch(() => undefined)));
+	rects = placeMissing(rects);
 
-		let rect = await tabGroups.getGroupValue(group.id, 'rect', browser.runtime.id).catch(() => undefined);
-		if (!rect) rect = {x: 0, y: 0, w: 0.5, h: 0.5};
+	for (const [i, group] of groups.entries()) {
+
+		const rect = rects[i];
 
 		let tabGroup = {
 			title: group.title,

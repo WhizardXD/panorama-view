@@ -3,6 +3,7 @@
 
 import * as html    from '/common/html.js'
 import * as plurals from '/common/plurals.js'
+import {isRect}     from '/common/arrange.js'
 
 
 function getDateString(date) {
@@ -165,7 +166,8 @@ export function convertV1(data) {
 
 			let tabGroup = {
 				title: group.name,
-				rect:  {x: group.rect.x, y: group.rect.y, w: group.rect.w, h: group.rect.h},
+				// without a rect, the group is placed where it covers no other group
+				rect:  isRect(group.rect) ? {x: group.rect.x, y: group.rect.y, w: group.rect.w, h: group.rect.h} : undefined,
 				tabs:  []
 			}
 
@@ -207,7 +209,7 @@ export function convertTG(tgData) {
 			data.windows[wi].groups.push({
 				id: tabviewGroup[gkey].id,
 				name: tabviewGroup[gkey].title,
-				rect: {x: 0, y: 0, w: 0.25, h: 0.5},
+				rect: undefined, // placed when restored
 			});
 		}
 

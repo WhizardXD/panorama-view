@@ -3,6 +3,7 @@
 
 import {html}  from './html.js'
 import * as core from './view.js'
+import {isRect} from '/common/arrange.js'
 
 
 export async function groupCreated(group) {
@@ -10,14 +11,21 @@ export async function groupCreated(group) {
 
 		const tabGroupNode = html.groups.create(group);
 
-		const rect = {x: 0.3, y: 0.3, w: 0.4, h: 0.4};
-		browser.sessions.setGroupValue(group.id, 'rect', rect);
-
-		html.groups.resize(tabGroupNode, rect);
+		// shown right away (its tabs may follow at once), where it covers no
+		// other group, then moved to the place the background page gave it
+		html.groups.resize(tabGroupNode, core.newGroupRect());
 		html.groups.stack(tabGroupNode);
 
 		document.getElementById('groups').appendChild(tabGroupNode);
 
+		html.groups.fitTabs(tabGroupNode);
+
+		const rect = await browser.sessions.getGroupValue(group.id, 'rect').catch(error => undefined);
+		if (isRect(rect)) {
+			html.groups.resize(tabGroupNode, rect);
+		} else {
+			browser.sessions.setGroupValue(group.id, 'rect', html.groups.rectOf(tabGroupNode)).catch(error => {});
+		}
 		html.groups.fitTabs(tabGroupNode);
 	}
 }
