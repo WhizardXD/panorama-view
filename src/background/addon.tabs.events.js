@@ -21,13 +21,21 @@ export function initialize() {
 
 	browser.tabs.onActivated.addListener(activated);
 
+	browser.tabs.onRemoved.addListener((tabId) => viewTabs.delete(tabId));
+
 	closing.initialize();
 }
+
+
+// tabs showing the overview, to notice when one of them navigates to another page
+const viewTabs = new Set();
 
 
 
 
 async function created(tab) {
+
+	if (tab.url == core.getPanoramaViewURL()) viewTabs.add(tab.id);
 
 	// this handler is the only one that assigns a new tab's group; others
 	// (tabs.onActivated, addon.tabs.create) wait for it
@@ -218,6 +226,10 @@ async function updated(tabId, changeInfo, tab) {
 
 	tab.groupId = undefined;
 
+	if (changeInfo.hasOwnProperty('url')) {
+		await urlChanged(tabId, changeInfo.url, tab);
+	}
+
 	if (changeInfo.hasOwnProperty('pinned')) {
 		if (changeInfo.pinned == true) {
 			tab.groupId = -1;
@@ -247,6 +259,51 @@ async function updated(tabId, changeInfo, tab) {
 
 	const sending = browser.runtime.sendMessage({event: 'browser.tabs.onUpdated', tabId: tabId, changeInfo: changeInfo, tab: tab});
 	      sending.catch(error => {});
+}
+
+
+// A tab became the overview (a new tab turned into it, see newTabView.js), or the overview
+// tab navigated to another page (the user typed an address in it)
+async function urlChanged(tabId, url, tab) {
+
+	const viewURL = core.getPanoramaViewURL();
+
+	if (url == viewURL) {
+		if (viewTabs.has(tabId)) return;
+		viewTabs.add(tabId);
+
+		// the onCreated handler may still be giving the tab a group
+		await addon.tabs.assigned(tabId);
+
+		// like an overview tab opened by toggleView: no group, and every group's tabs hidden
+		tab.groupId = -1;
+		if (await addon.tabs.getGroupId(tabId) != -1) {
+			await addon.tabs.setGroupId(tabId, -1);
+		}
+		const current = await browser.tabs.get(tabId).catch(error => undefined);
+		if (current && current.active && current.url == viewURL) {
+			core.toggleVisibleTabs(tab.windowId, -1);
+		}
+
+	} else if (viewTabs.has(tabId)) {
+		viewTabs.delete(tabId);
+
+		// it's an ordinary tab now: it goes into the active group, like a new tab
+		if (tab.pinned) return;
+
+		await addon.tabGroups.windowReady(tab.windowId);
+		const activeGroupId = await addon.tabGroups.getActiveId(tab.windowId);
+		if (activeGroupId == undefined) return;
+
+		tab.groupId = activeGroupId;
+		await addon.tabs.setGroupId(tabId, activeGroupId);
+
+		// the overview is gone: show the active group's tabs again
+		const current = await browser.tabs.get(tabId).catch(error => undefined);
+		if (current && current.active) {
+			core.toggleVisibleTabs(tab.windowId, activeGroupId);
+		}
+	}
 }
 
 
@@ -281,6 +338,9 @@ async function activated(activeInfo) {
 			// the user may have switched to another tab while we waited
 			const activeTab = (await browser.tabs.query({active: true, windowId: tab.windowId}))[0];
 			if (activeTab && activeTab.id != activeInfo.tabId) return;
+
+			// a new tab that was turned into the overview meanwhile (newTabView.js)
+			if (activeTab && activeTab.url == core.getPanoramaViewURL()) return;
 
 			if (tabGroupId != undefined) {
 				addon.tabGroups.setActiveId(tab.windowId, tabGroupId);

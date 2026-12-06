@@ -14,6 +14,7 @@ import * as native from './native.js'
 import * as badge  from './badge.js'
 
 import * as windowTitle from './windowTitle.js'
+import * as newTabView  from './newTabView.js'
 
 
 
@@ -121,6 +122,9 @@ async function init() {
 
 	// group count on the toolbar button
 	await badge.start();
+
+	// the overview in new tabs (option)
+	await newTabView.initialize();
 
 	// auto backup
 	backup.start({atStartup: true});

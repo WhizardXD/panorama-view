@@ -79,6 +79,12 @@
 	"optionGroupNumbers": {
 		"message": "Number the groups in the overview, with buttons to change their order (the order of Next/Previous Tab Group and of the tab bar)"
 	},
+	"optionNewTabView": {
+		"message": "Open Panorama View in new tabs"
+	},
+	"optionNewTabViewDescription": {
+		"message": "A new tab you open (Ctrl+T or the + button in the tab bar) shows Panorama View, or switches to it if the window already has a Panorama View tab. To open an empty tab, use a + tile in Panorama View, or type an address in it."
+	},
 	"optionCustomCSS": {
 		"message": "Custom CSS"
 	},

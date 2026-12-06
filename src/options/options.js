@@ -175,6 +175,16 @@ document.addEventListener('DOMContentLoaded', async() => {
 	});
 	// ----
 
+	// the overview in new tabs (handled by the background page)
+	const newTabView = document.getElementById('newTabView');
+
+	newTabView.checked = storage.newTabView === true;
+
+	newTabView.addEventListener('change', async(e) => {
+		await browser.storage.local.set({newTabView: e.target.checked});
+	});
+	// ----
+
 	// custom css
 	const customCSS = document.getElementById('customCSS');
 

@@ -17,7 +17,8 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 // setTabValueDelay: ms before a sessions.setTabValue write becomes visible (a busy session store)
 // insertAfterCurrent: tabs.create without an index opens right after the active tab (browser.tabs.insertAfterCurrent)
-export function makeBrowser({nativeGroups = true, setTabValueDelay = 0, insertAfterCurrent = false} = {}) {
+// newTabPage: tabs.create without a URL opens about:blank, then loads this URL (like Firefox's about:newtab)
+export function makeBrowser({nativeGroups = true, setTabValueDelay = 0, insertAfterCurrent = false, newTabPage = undefined} = {}) {
 	let nextTabId = 1, nextWinId = 1, nextGroupId = 100;
 	const tabs = [];          // ordered: per window by index
 	const windows = new Map(); // id -> {id}
@@ -37,10 +38,20 @@ export function makeBrowser({nativeGroups = true, setTabValueDelay = 0, insertAf
 	}
 	function pub(t) {
 		const o = {id: t.id, windowId: t.windowId, index: t.index, url: t.url, title: t.title, pinned: t.pinned,
-			hidden: t.hidden, active: t.active, lastAccessed: t.lastAccessed, cookieStoreId: t.cookieStoreId || 'firefox-default', discarded: !!t.discarded, highlighted: t.active, successorTabId: t.successorTabId ?? -1};
+			hidden: t.hidden, active: t.active, lastAccessed: t.lastAccessed, cookieStoreId: t.cookieStoreId || 'firefox-default', discarded: !!t.discarded, highlighted: t.active, successorTabId: t.successorTabId ?? -1, status: t.status ?? 'complete'};
 		if (nativeGroups) o.groupId = t.groupId;
 		if (t.openerTabId != undefined) o.openerTabId = t.openerTabId;
 		return o;
+	}
+	// a tab loads another page: onUpdated with the new URL (loading), then complete
+	function navigate(t, url, delay = 5) {
+		t.url = url; t.status = 'loading';
+		b.tabs.onUpdated.fire(t.id, {status: 'loading', url}, pub(t));
+		setTimeout(() => {
+			if (!tabs.includes(t) || t.url != url) return;
+			t.status = 'complete';
+			b.tabs.onUpdated.fire(t.id, {status: 'complete'}, pub(t));
+		}, delay);
 	}
 	function cleanupGroups() {
 		for (const [id, g] of groups) {
@@ -140,13 +151,20 @@ export function makeBrowser({nativeGroups = true, setTabValueDelay = 0, insertAf
 				if (info.active) { for (const x of winTabs(w)) x.active = false; t.active = true; }
 				b.tabs.onCreated.fire(pub(t));
 				if (info.active) b.tabs.onActivated.fire({tabId: t.id, windowId: w});
-				return pub(t);
+				const created = pub(t);
+				if (newTabPage && !info.url) setTimeout(() => { if (tabs.includes(t) && t.url == 'about:blank') navigate(t, newTabPage); }, 10);
+				return created;
 			},
 			update: async (id, info) => {
 				// no tab ID: the active tab of the current window
 				if (typeof id == 'object') { info = id; id = winTabs([...windows.keys()][0]).find(t => t.active)?.id; }
 				const t = tabs.find(t => t.id == id);
 				if (!t) throw Error('no tab ' + id);
+				if (info.url != undefined && info.url != t.url) {
+					if (/^(about:(?!blank$)|chrome:|file:|javascript:|data:|view-source:|resource:)/i.test(info.url)) throw Error('Illegal URL: ' + info.url);
+					navigate(t, /^[a-z][a-z0-9+.-]*:/i.test(info.url) ? info.url : b.runtime.getURL(info.url));
+					log.push(['navigate', id, t.url]);
+				}
 				if (info.pinned != undefined && !!info.pinned != t.pinned) { t.pinned = !!info.pinned; b.tabs.onUpdated.fire(id, {pinned: t.pinned}, pub(t)); }
 				if (info.successorTabId != undefined) {
 					const s = info.successorTabId == -1 ? undefined : tabs.find(x => x.id == info.successorTabId);
@@ -350,6 +368,21 @@ export function makeBrowser({nativeGroups = true, setTabValueDelay = 0, insertAf
 	};
 	// user drags a native group (its label) to another place in the tab strip
 	b._userMoveGroup = (id, index) => moveGroup(id, index);
+	// user opens a new tab (Ctrl+T, "+" in the tab strip): Firefox reports it as an active
+	// about:blank tab (url: 'about:blank') that then loads the new tab page (loads), or, with
+	// direct, as the new tab page right away. loads can also be a real URL (a bookmark or an
+	// address opened in a new tab), or null to stay on about:blank.
+	b._userNewTab = (windowId, {loads = 'about:newtab', direct = false, active = true, delay = 10} = {}) => {
+		const t = {id: nextTabId++, windowId, url: direct ? loads : 'about:blank', title: '', pinned: false, hidden: false, active, lastAccessed: Date.now(), groupId: -1, status: direct ? 'complete' : 'loading'};
+		tabs.splice(tabs.indexOf(winTabs(windowId).at(-1)) + 1, 0, t); reindex();
+		if (active) { for (const x of winTabs(windowId)) if (x != t) x.active = false; }
+		b.tabs.onCreated.fire(pub(t));
+		if (active) b.tabs.onActivated.fire({tabId: t.id, windowId});
+		if (!direct && loads != undefined) setTimeout(() => { if (tabs.includes(t) && t.url == 'about:blank') navigate(t, loads); }, delay);
+		return t;
+	};
+	// user types an address in a tab (or follows a link in it)
+	b._userNavigate = (tabId, url) => navigate(tabs.find(t => t.id == tabId), url);
 	b._userUpdateGroup = (id, u) => { const g = groups.get(id); Object.assign(g, u); b.tabGroups.onUpdated.fire(clone(g)); };
 
 	// user closes a window: Firefox keeps its tabs, native groups and session

@@ -24,6 +24,31 @@ const intents = [];
 // tab ID -> promise of the group the onCreated handler is assigning to that tab
 export const assigning = new Map();
 
+// tabs opened by the add-on itself (create(), or a create intent), and the number of
+// create() calls still waiting for Firefox: these tabs are never new tabs the user opened
+const ownTabs = new Set();
+let creating = 0;
+
+function addOwnTab(tabId) {
+	ownTabs.add(tabId);
+	setTimeout(() => ownTabs.delete(tabId), 10000);
+}
+
+export function isOwnTab(tabId) {
+	return ownTabs.has(tabId) || intents.some(intent => intent.tabId == tabId);
+}
+
+export function isCreating() {
+	return creating > 0;
+}
+
+// resolves once the onCreated handler has assigned and saved the tab's group
+export async function assigned(tabId, timeout = 2000) {
+	for (let elapsed = 0; assigning.has(tabId) && elapsed < timeout; elapsed += 5) {
+		await sleep(5);
+	}
+}
+
 function resolveURL(url) {
 	if (url == undefined) return undefined;
 	try {
@@ -51,6 +76,7 @@ export function takeIntent(tab) {
 	if (i == -1) return undefined;
 	const [intent] = intents.splice(i, 1);
 	intent.tabId = tab.id;
+	addOwnTab(tab.id);
 	return intent;
 }
 
@@ -107,12 +133,16 @@ export async function create(info) {
 	}
 
 	let tab;
+	creating++;
 	try {
 		tab = await browser.tabs.create(info);
 	} catch (error) {
 		removeIntent(intent);
 		throw Error(error);
+	} finally {
+		creating--;
 	}
+	addOwnTab(tab.id);
 
 	if (intent == undefined) {
 		// the onCreated handler picks the group
