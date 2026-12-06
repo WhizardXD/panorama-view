@@ -38,7 +38,8 @@ export let options = {
 	themeOverride: false,
 	listView:      false,
 	scale:         1, // "Size" option as a factor
-	hideNewTabTiles: false
+	hideNewTabTiles: false,
+	groupNumbers:  false  // number the groups and show buttons to reorder them
 };
 
 // the CSS sizes are multiplied by --pv-scale
@@ -73,6 +74,10 @@ document.addEventListener('DOMContentLoaded', async() => {
 		options.hideNewTabTiles = storage.hideNewTabTiles;
 	}
 	document.body.classList.toggle('hide-new-tab-tiles', options.hideNewTabTiles);
+	if (storage.hasOwnProperty('groupNumbers')) {
+		options.groupNumbers = storage.groupNumbers;
+	}
+	document.body.classList.toggle('group-numbers', options.groupNumbers);
 	// ----
 
 	theme.set(options.themeOverride);
@@ -88,6 +93,8 @@ document.addEventListener('DOMContentLoaded', async() => {
 		clearTimeout(resizeTimer);
 		resizeTimer = setTimeout(reportViewSize, 250);
 	});
+
+	html.groups.refreshOrder();
 
 	captureThumbnails();
 
@@ -145,6 +152,10 @@ document.addEventListener('DOMContentLoaded', async() => {
 					document.body.classList.toggle('hide-new-tab-tiles', options.hideNewTabTiles);
 					html.groups.fitTabs();
 				}
+				if (message.data.hasOwnProperty('groupNumbers')) {
+					options.groupNumbers = message.data.groupNumbers;
+					document.body.classList.toggle('group-numbers', options.groupNumbers);
+				}
 				break;
 			}
 			// groups arranged (the toolbar button, or "Arrange groups automatically")
@@ -168,6 +179,7 @@ document.addEventListener('DOMContentLoaded', async() => {
 	tabGroups.onCreated.addListener(events.groupCreated);
 	tabGroups.onRemoved.addListener(events.groupRemoved);
 	tabGroups.onUpdated.addListener(events.groupUpdated);
+	tabGroups.onMoved.addListener(events.groupMoved);
 	// ----
 
 	// tab events

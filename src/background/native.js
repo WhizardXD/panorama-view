@@ -11,6 +11,7 @@
 
 import * as tabGroups from './addon.tabGroups.js';
 import * as core      from './core.js';
+import * as groupOrder from './groupOrder.js';
 
 import Mutex from '/common/mutex.js';
 
@@ -31,6 +32,11 @@ const nativeIds     = new Map(); // Panorama group ID -> native group ID (native
 const collapsedById = new Map(); // native group ID -> last known collapsed state
 const pendingTabs   = new Set(); // tabs whose Panorama group changed and still need to be pushed
 const pendingGroups = new Set(); // Panorama groups whose title/color changed and still need to be pushed
+
+// group order in the tab bar (see syncOrder)
+const stripOrders  = new Map(); // window ID -> [[Panorama group ID, native group ID]] in tab-bar order, as left by the last sync
+const movedInStrip = new Map(); // window ID -> native group IDs Firefox reported as moved since the last sync
+const failedOrders = new Map(); // window ID -> an order the tab bar didn't take, not to be tried again
 
 const syncLock = new Mutex();
 
@@ -142,7 +148,16 @@ export async function initialize() {
 	}, {properties: ['groupId']});
 
 	browser.tabGroups.onCreated.addListener(group => schedule(group.windowId));
-	browser.tabGroups.onMoved.addListener(group => schedule(group.windowId));
+	browser.tabGroups.onMoved.addListener(group => {
+		if (!movedInStrip.has(group.windowId)) movedInStrip.set(group.windowId, new Set());
+		movedInStrip.get(group.windowId).add(group.id);
+		schedule(group.windowId);
+	});
+	browser.windows.onRemoved.addListener(windowId => {
+		stripOrders.delete(windowId);
+		movedInStrip.delete(windowId);
+		failedOrders.delete(windowId);
+	});
 	browser.tabGroups.onUpdated.addListener(nativeGroupUpdated);
 	browser.tabGroups.onRemoved.addListener((group, removeInfo) => {
 		collapsedById.delete(group.id);
@@ -446,6 +461,8 @@ async function syncWindowLocked(windowId) {
 		pendingGroups.delete(group.id);
 	}
 
+	await syncOrder(windowId);
+
 	for (const tabId of pendingAtStart) {
 		if (tabs.find(tab => tab.id == tabId)) pendingTabs.delete(tabId);
 	}
@@ -459,4 +476,104 @@ async function syncWindowLocked(windowId) {
 			}
 		}
 	}
+}
+
+
+// ---- group order in the tab bar (upstream issue 136) ----
+//
+// Panorama View's group order (the window's group list) and the order of the
+// native groups in the tab bar are kept the same. The tab bar is changed to
+// match Panorama View, except when the user dragged a group in the tab bar
+// (Firefox fires tabGroups.onMoved) and the tab-bar order changed since the
+// last sync: then Panorama View's order is changed to match the tab bar.
+// Moves made here fire onMoved too, but they leave the tab bar in the order
+// this sync saw last, so they are not pulled back.
+
+// [Panorama group ID, native group ID] of the window's native groups, in tab-bar order
+async function readStripOrder(windowId, groupIds) {
+	const tabs = await browser.tabs.query({windowId: windowId});
+	tabs.sort((a, b) => a.index - b.index);
+
+	let order = [];
+	for (const tab of tabs) {
+		const nativeId = (tab.groupId == undefined) ? NONE : tab.groupId;
+		if (nativeId == NONE || order.some(([groupId, id]) => id == nativeId)) continue;
+
+		const groupId = panoramaIdFor(nativeId);
+		if (groupId != undefined && groupIds.includes(groupId)) order.push([groupId, nativeId]);
+	}
+	return order;
+}
+
+async function syncOrder(windowId) {
+	if (typeof browser.tabGroups.move != 'function') return;
+
+	try {
+		await syncOrderUnsafe(windowId);
+	} catch (error) {
+		console.error('Panorama View: syncing the tab group order failed', error);
+	}
+}
+
+async function syncOrderUnsafe(windowId) {
+
+	const groupIds = (await tabGroups.query({windowId: windowId})).map(group => group.id);
+
+	let strip = await readStripOrder(windowId, groupIds);
+	const stripIds = strip.map(([groupId]) => groupId);
+
+	const known = stripOrders.get(windowId);
+	const moved = movedInStrip.get(windowId) || new Set();
+	movedInStrip.delete(windowId);
+
+	// pull: groups were moved in the tab bar. Only groups that still have the
+	// same native group are compared (a group that got a new native group
+	// shows up where Firefox created it, which says nothing about the order)
+	if (known && moved.size > 0) {
+		const same   = new Set(strip.filter(([groupId, nativeId]) => known.some(([g, n]) => g == groupId && n == nativeId)).map(([groupId]) => groupId));
+		const before = known.map(([groupId]) => groupId).filter(groupId => same.has(groupId));
+		const after  = stripIds.filter(groupId => same.has(groupId));
+
+		if (!groupOrder.sameOrder(before, after)) {
+			const movedIds = new Set(Array.from(moved).map(panoramaIdFor).filter(groupId => groupId != undefined));
+			await tabGroups.reorder(windowId, groupOrder.mergeStripOrder(groupIds, stripIds, movedIds), {fromNative: true});
+
+			stripOrders.set(windowId, strip);
+			failedOrders.delete(windowId);
+			return;
+		}
+	}
+
+	// push: Panorama View's order to the tab bar
+	const desired = groupIds.filter(groupId => stripIds.includes(groupId));
+	const attempt = JSON.stringify([desired, stripIds]);
+
+	if (!groupOrder.sameOrder(desired, stripIds) && failedOrders.get(windowId) != attempt) {
+
+		for (const {id, before} of groupOrder.planMoves(stripIds, desired)) {
+			// each move puts a group right before another one, towards the start of the tab bar
+			const tabs   = await browser.tabs.query({windowId: windowId});
+			const target = tabs.filter(tab => tab.groupId == nativeIds.get(before)).sort((a, b) => a.index - b.index)[0];
+			if (!target || !nativeIds.has(id)) break;
+
+			try {
+				await browser.tabGroups.move(nativeIds.get(id), {index: target.index});
+			} catch (error) {
+				console.error(error);
+				break;
+			}
+		}
+
+		strip = await readStripOrder(windowId, groupIds);
+		const now = strip.map(([groupId]) => groupId);
+
+		// don't try the same moves again if Firefox didn't take them
+		if (groupOrder.sameOrder(desired, now)) {
+			failedOrders.delete(windowId);
+		} else {
+			failedOrders.set(windowId, JSON.stringify([desired, now]));
+		}
+	}
+
+	stripOrders.set(windowId, strip);
 }

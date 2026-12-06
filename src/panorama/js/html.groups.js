@@ -6,8 +6,13 @@ import {tabGroups} from '/common/panorama-api.js'
 import * as plurals from '/common/plurals.js'
 
 import * as drag from './view.drag.js'
-import {options} from './view.js'
+import {options, viewWindowId} from './view.js'
 import {tileLayout} from './layout.js'
+import {orderInfo, stepIndex} from './groupNumbers.js'
+
+
+// the window's group order (IDs), see refreshOrder()
+let groupOrder = [];
 
 
 export function create(group) {
@@ -30,8 +35,14 @@ export function create(group) {
 	const tabCount = newElement('span', {class: 'tab_count', 'aria-hidden': 'true'});
 	const close    = newElement('div', {class: 'close', role: 'button', 'aria-label': i18n('pvCloseGroup')});
 
+	// group number and buttons to change the group order (shown with the "groupNumbers" option)
+	const earlier = newElement('div', {class: 'order_earlier', title: browser.i18n.getMessage('pvMoveGroupEarlier'), content: '‹'});
+	const number  = newElement('span', {class: 'order_number'});
+	const later   = newElement('div', {class: 'order_later', title: browser.i18n.getMessage('pvMoveGroupLater'), content: '›'});
+	const order   = newElement('div', {class: 'order'}, [earlier, number, later]);
+
 	// focusable for keyboard users (see view.keyboard.js): Enter or F2 renames, Delete closes
-	const header = newElement('div', {class: 'header', tabindex: 0, role: 'button', 'aria-keyshortcuts': 'Enter F2 Delete'}, [name, input, tabCount, close]);
+	const header = newElement('div', {class: 'header', tabindex: 0, role: 'button', 'aria-keyshortcuts': 'Enter F2 Delete'}, [order, name, input, tabCount, close]);
 	// ----
 
 	// newtab
@@ -85,6 +96,21 @@ export function create(group) {
 		event.stopPropagation();
 		await browser.tabs.create({active: true, groupId: group.id});
 	}, false);
+
+	// group order
+	for (const [button, step] of [[earlier, -1], [later, 1]]) {
+		// not a group move or a rename
+		button.addEventListener('mousedown', event => event.stopPropagation(), false);
+		button.addEventListener('dblclick', event => event.stopPropagation(), false);
+
+		button.addEventListener('click', function(event) {
+			event.stopPropagation();
+			const index = stepIndex(groupOrder, group.id, step);
+			if (index != undefined) {
+				tabGroups.move(group.id, {index: index});
+			}
+		}, false);
+	}
 
 	// move
 	var moveFunc = function(event) {
@@ -259,6 +285,31 @@ export function label(node) {
 
 	node.setAttribute('aria-label', plurals.parse(i18n('pvGroupLabel', [title, String(count)])));
 	node.querySelector('.header').setAttribute('aria-label', title);
+}
+
+// numbers the group nodes by the window's group order (shown with the "groupNumbers" option)
+export async function refreshOrder() {
+	let groups;
+	try {
+		groups = await tabGroups.query({windowId: viewWindowId});
+	} catch (error) {
+		return;
+	}
+	groupOrder = groups.map(group => group.id);
+
+	const info = orderInfo(groupOrder);
+
+	for (const node of document.querySelectorAll('#groups > .group')) {
+		const order = info.get(parseInt(node.dataset.id));
+		const number = node.querySelector('.header .order_number');
+		if (!order || !number) continue;
+
+		number.textContent = order.number;
+		number.title = browser.i18n.getMessage('pvGroupNumber', [order.number, order.total]);
+
+		node.classList.toggle('order_first', order.first);
+		node.classList.toggle('order_last', order.last);
+	}
 }
 
 function setColor(node, color) {

@@ -209,6 +209,17 @@ document.addEventListener('DOMContentLoaded', async() => {
 	}
 	// ----
 
+	// group numbers and order buttons in the overview
+	const groupNumbers = document.getElementById('groupNumbers');
+
+	groupNumbers.checked = storage.groupNumbers === true;
+
+	groupNumbers.addEventListener('change', async(e) => {
+		await browser.storage.local.set({groupNumbers: e.target.checked});
+		browser.runtime.sendMessage({event: 'addon.options.onUpdated', data: {groupNumbers: e.target.checked}});
+	});
+	// ----
+
 	// tab bar mode (needs Firefox's native tab groups)
 	const tabBarMode = document.getElementById('tabBarMode');
 

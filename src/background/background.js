@@ -148,6 +148,12 @@ async function init() {
 		contexts:            ['page'],
 		documentUrlPatterns: [core.getPanoramaViewURL()]
 	});
+	// order the groups (Next/Previous Tab Group, tab bar) by their position in the overview
+	browser.menus.create({
+		id:       'sortGroupsByPosition',
+		title:    browser.i18n.getMessage('sortGroupsByPosition'),
+		contexts: ['browser_action']
+	});
 
 	browser.menus.onClicked.addListener(async(info, tab) => {
 		if (info.menuItemId == 'newTabGroup') {
@@ -156,6 +162,10 @@ async function init() {
 		if (info.menuItemId == 'arrangeGroups' || info.menuItemId == 'arrangeGroupsView') {
 			const windowId = tab ? tab.windowId : (await browser.windows.getCurrent()).id;
 			await addon.tabGroups.arrange(windowId);
+		}
+		if (info.menuItemId == 'sortGroupsByPosition') {
+			const windowId = (tab && tab.windowId != undefined) ? tab.windowId : (await browser.windows.getCurrent()).id;
+			await addon.tabGroups.sortByPosition(windowId);
 		}
 	});
 	// ----

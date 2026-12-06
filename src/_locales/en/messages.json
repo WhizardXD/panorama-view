@@ -19,6 +19,24 @@
 	"moveTabToGroup": {
 		"message": "Move to Group"
 	},
+	"moveGroupEarlier": {
+		"message": "Move Active Group Earlier in the Group Order"
+	},
+	"moveGroupLater": {
+		"message": "Move Active Group Later in the Group Order"
+	},
+	"sortGroupsByPosition": {
+		"message": "Sort Groups by Position"
+	},
+	"pvGroupNumber": {
+		"message": "Group $1 of $2 (the order of Next/Previous Tab Group)"
+	},
+	"pvMoveGroupEarlier": {
+		"message": "Move earlier"
+	},
+	"pvMoveGroupLater": {
+		"message": "Move later"
+	},
 
 
 	"optionKeyboardShortcuts": {
@@ -57,6 +75,9 @@
 	},
 	"optionBadge": {
 		"message": "Show the number of groups on the toolbar button"
+	},
+	"optionGroupNumbers": {
+		"message": "Number the groups in the overview, with buttons to change their order (the order of Next/Previous Tab Group and of the tab bar)"
 	},
 	"optionCustomCSS": {
 		"message": "Custom CSS"

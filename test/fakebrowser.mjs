@@ -264,9 +264,39 @@ export function makeBrowser({nativeGroups = true, setTabValueDelay = 0, insertAf
 				b.tabGroups.onUpdated.fire(clone(g));
 				return clone(g);
 			},
-			move: async () => {},
+			move: async (id, info = {}) => {
+				const g = moveGroup(id, info.index);
+				log.push(['gmove', id, info.index]);
+				return g;
+			},
 			onCreated: ev(), onUpdated: ev(), onRemoved: ev(), onMoved: ev(),
 		};
+	}
+
+	// moves a native group's tabs as one block, like tabs.move: `index` is where
+	// its first tab ends up (-1: the end of the window). Fires tabGroups.onMoved
+	// if the group moved.
+	function moveGroup(id, index) {
+		const g = groups.get(id);
+		if (!g) throw Error('No group with id: ' + id);
+		const block = tabs.filter(t => t.groupId == id);
+		const from = tabs.indexOf(block[0]);
+		for (const t of block) tabs.splice(tabs.indexOf(t), 1);
+		const wt = winTabs(g.windowId);
+		let at;
+		if (wt.length == 0) at = from;
+		else if (index == -1 || index >= wt.length) at = tabs.indexOf(wt[wt.length - 1]) + 1;
+		else {
+			if (index < 0) { tabs.splice(from, 0, ...block); throw Error('Invalid index: ' + index); }
+			// Firefox doesn't put a group inside another group or among pinned tabs
+			const prev = wt[index - 1], next = wt[index];
+			if (next.pinned || (prev && next.groupId != -1 && prev.groupId == next.groupId)) { tabs.splice(from, 0, ...block); throw Error('Invalid index: ' + index); }
+			at = tabs.indexOf(next);
+		}
+		tabs.splice(at, 0, ...block);
+		reindex();
+		if (at != from) b.tabGroups.onMoved.fire(clone(g));
+		return clone(g);
 	}
 
 	b._addWindow = () => {
@@ -318,6 +348,8 @@ export function makeBrowser({nativeGroups = true, setTabValueDelay = 0, insertAf
 		if (t.active) b.tabs.onActivated.fire({tabId: t.id, windowId: t.windowId});
 		return t;
 	};
+	// user drags a native group (its label) to another place in the tab strip
+	b._userMoveGroup = (id, index) => moveGroup(id, index);
 	b._userUpdateGroup = (id, u) => { const g = groups.get(id); Object.assign(g, u); b.tabGroups.onUpdated.fire(clone(g)); };
 
 	// user closes a window: Firefox keeps its tabs, native groups and session

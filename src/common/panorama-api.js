@@ -38,7 +38,7 @@ function listenerObject() {
 
 // browser.tabGroups
 const tabGroups_onCreated = new listenerObject();
-//const tabGroups_onMoved = new listenerObject();
+const tabGroups_onMoved = new listenerObject();
 const tabGroups_onRemoved = new listenerObject();
 const tabGroups_onUpdated = new listenerObject();
 
@@ -57,13 +57,15 @@ export const tabGroups = {
 			groupId:  groupId
 		});
 	},
-	/*move: (queryInfo) => {
+	// moves a group in its window's group order (the order of Next/Previous
+	// Tab Group and of the tab bar); moveInfo: {index} (-1: the end)
+	move: (groupId, moveInfo) => {
 		return browser.runtime.sendMessage(panoramaViewId, {
 			action: 'browser.tabGroups.move',
 			groupId: groupId,
 			info:    moveInfo
 		});
-	},*/
+	},
 	query: (queryInfo) => {
 		return browser.runtime.sendMessage(panoramaViewId, {
 			action: 'browser.tabGroups.query',
@@ -84,7 +86,7 @@ export const tabGroups = {
 		});
 	},
 	onCreated: tabGroups_onCreated.functions,
-	//onMoved: tabGroups_onMoved.functions,
+	onMoved: tabGroups_onMoved.functions,
 	onRemoved: tabGroups_onRemoved.functions,
 	onUpdated: tabGroups_onUpdated.functions
 };
@@ -161,10 +163,10 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
 			tabGroups_onCreated.call(message.group);
 			break;
 		}
-		/*case 'browser.tabGroups.onMoved': {
+		case 'browser.tabGroups.onMoved': {
 			tabGroups_onMoved.call(message.groupId, message.moveInfo);
 			break;
-		}*/
+		}
 		case 'browser.tabGroups.onRemoved': {
 			tabGroups_onRemoved.call(message.groupId, message.removeInfo);
 			break;

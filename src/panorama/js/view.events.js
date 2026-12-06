@@ -29,6 +29,15 @@ export async function groupCreated(group) {
 		}
 		html.groups.fitTabs(tabGroupNode);
 		search.refresh();
+		html.groups.refreshOrder();
+	}
+}
+
+
+// the group order changed (moved in the overview, sorted, or dragged in the tab bar)
+export function groupMoved(tabGroupId, moveInfo) {
+	if (core.viewWindowId == moveInfo.windowId) {
+		html.groups.refreshOrder();
 	}
 }
 
@@ -49,6 +58,7 @@ export async function groupRemoved(tabGroupId, removeInfo) {
 		if (groupNode) {
 			groupNode.remove();
 		}
+		html.groups.refreshOrder();
 	}
 }
 

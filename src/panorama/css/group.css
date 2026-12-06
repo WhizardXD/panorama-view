@@ -85,6 +85,63 @@
 	opacity: 0.7;
 }
 
+/* group number and order buttons (option "groupNumbers") */
+.group .header .order {
+	display: none;
+}
+
+body.group-numbers .group .header .order {
+	height: calc(16px * var(--pv-scale));
+
+	display: flex;
+	align-items: center;
+
+	position: absolute;
+	top: 0;
+	left: calc(2px * var(--pv-scale));
+
+	color: var(--color-group-text);
+	font-size: calc(11.5px * var(--pv-scale));
+	line-height: calc(15px * var(--pv-scale));
+}
+
+body.group-numbers .group .header input, body.group-numbers .group .header .name {
+	left: calc(46px * var(--pv-scale));
+	max-width: calc(100% - 100px * var(--pv-scale));
+}
+
+.group .header .order_number {
+	min-width: calc(16px * var(--pv-scale));
+
+	text-align: center;
+	font-weight: bold;
+
+	opacity: 0.8;
+}
+
+.group .header .order_earlier, .group .header .order_later {
+	width: calc(12px * var(--pv-scale));
+
+	text-align: center;
+	font-size: calc(15px * var(--pv-scale));
+
+	cursor: default;
+
+	opacity: 0;
+}
+
+.group .header:hover .order_earlier, .group .header:hover .order_later {
+	opacity: 0.5;
+}
+
+.group .header .order_earlier:hover, .group .header .order_later:hover {
+	opacity: 1;
+}
+
+.group.order_first .header .order_earlier, .group.order_last .header .order_later {
+	visibility: hidden;
+}
+
 .group .header .close {
 	width: calc(18px * var(--pv-scale));
 	height: calc(18px * var(--pv-scale));

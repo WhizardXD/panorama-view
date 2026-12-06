@@ -8,6 +8,7 @@ import * as native from './native.js'
 import * as windowTitle from './windowTitle.js'
 import * as badge from './badge.js'
 import * as closedWindows from './closedWindows.js'
+import * as groupOrder from './groupOrder.js'
 
 import Mutex from '/common/mutex.js'
 import * as layout from '/common/arrange.js'
@@ -668,6 +669,81 @@ export async function update(groupId, info = {}, options = {}) {
 
 	return sanitizeGroup(group);
 }
+
+
+// ---- group order (upstream issue 136) ----
+// A window's groups are kept in one list, saved as the window's 'groups'
+// session value. That list is the group order: "Next/Previous Tab Group"
+// follow it, and the tab bar shows native groups in the same order.
+
+// Puts the window's groups in the order of `groupIds` (groups it doesn't list
+// keep their place after the listed ones). Returns the new order.
+export async function reorder(windowId, groupIds, options = {}) {
+
+	let unlock = await groupLock.lock();
+
+	const windowGroups = groups.filter(group => group.windowId == windowId);
+	const before = windowGroups.map(group => group.id);
+	const after  = groupOrder.applyOrder(before, groupIds);
+
+	if (groupOrder.sameOrder(before, after)) {
+		await unlock();
+		return after;
+	}
+
+	const byId = new Map(windowGroups.map(group => [group.id, group]));
+	let next = 0;
+	groups = groups.map(group => (group.windowId == windowId) ? byId.get(after[next++]) : group);
+
+	await saveGroups();
+
+	await unlock();
+
+	if (!options.fromNative) {
+		native.schedule(windowId); // move the native groups in the tab bar
+	}
+
+	for (const [toIndex, groupId] of after.entries()) {
+		const fromIndex = before.indexOf(groupId);
+		if (fromIndex == toIndex) continue;
+		const sending = browser.runtime.sendMessage({event: 'browser.tabGroups.onMoved', groupId: groupId, moveInfo: {windowId: windowId, fromIndex: fromIndex, toIndex: toIndex}});
+		      sending.catch(error => {});
+	}
+
+	return after;
+}
+
+// moves a group to another place in its window's group order;
+// moveInfo.index: the new place (-1: the end)
+export async function move(groupId, moveInfo = {}) {
+	const group = await get(groupId);
+	const ids = (await query({windowId: group.windowId})).map(group => group.id);
+	await reorder(group.windowId, groupOrder.moveTo(ids, groupId, moveInfo.index));
+	return get(groupId);
+}
+
+// moves a group one place earlier (step -1) or later (step 1), without wrapping
+export async function moveBy(groupId, step) {
+	const group = await get(groupId);
+	const ids = (await query({windowId: group.windowId})).map(group => group.id);
+	const index = ids.indexOf(groupId) + step;
+	if (index < 0 || index >= ids.length) return group;
+	return move(groupId, {index: index});
+}
+
+// orders the window's groups by their position in the overview: rows from
+// top to bottom, left to right within a row
+export async function sortByPosition(windowId) {
+	const windowGroups = await query({windowId: windowId});
+
+	const items = await Promise.all(windowGroups.map(async(group) => ({
+		id:   group.id,
+		rect: await getGroupValue(group.id, 'rect', browser.runtime.id).catch(error => undefined),
+	})));
+
+	return reorder(windowId, groupOrder.readingOrder(items));
+}
+// ----
 
 
 export async function setGroupValue(groupId, key, value, appId) {

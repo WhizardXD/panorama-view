@@ -3,6 +3,7 @@
 
 import {addon} from './addon.js';
 import * as core from './core.js';
+import * as groupOrder from './groupOrder.js';
 
 export async function handleCommands(command) {
 	switch (command) {
@@ -15,35 +16,30 @@ export async function handleCommands(command) {
 			const group = await addon.tabGroups.create({populate: true}, (await browser.windows.getCurrent()).id);
 			break;
 		}
-		case 'next_group': {
+		case 'next_group':
+		case 'previous_group': {
+			// follows the window's group order (see groupOrder.js), wrapping around
 			const windowId = (await browser.windows.getCurrent()).id;
-			const groups = await browser.sessions.getWindowValue(windowId, 'groups');
+			const groups = await addon.tabGroups.query({windowId: windowId});
+			if (groups.length == 0) break;
 
-			let activeGroup = (await browser.sessions.getWindowValue(windowId, 'activeGroup'));
-			let activeIndex = groups.findIndex(function(group){ return group.id === activeGroup; });
-			let newIndex = (activeIndex + 1) % groups.length;
+			const activeGroup = await browser.sessions.getWindowValue(windowId, 'activeGroup');
+			const newGroup = groupOrder.adjacent(groups.map(group => group.id), activeGroup, (command == 'next_group') ? 1 : -1);
 
-			activeGroup = groups[newIndex].id;
-			await browser.sessions.setWindowValue(windowId, 'activeGroup', activeGroup);
+			await browser.sessions.setWindowValue(windowId, 'activeGroup', newGroup);
 
-			await core.toggleVisibleTabs(windowId, activeGroup, true);
+			await core.toggleVisibleTabs(windowId, newGroup, true);
 
 			break;
 		}
-		case 'previous_group': {
+		case 'move_group_earlier':
+		case 'move_group_later': {
+			// moves the active group in the group order (no default shortcut)
 			const windowId = (await browser.windows.getCurrent()).id;
-			const groups = await browser.sessions.getWindowValue(windowId, 'groups');
+			const activeGroup = await browser.sessions.getWindowValue(windowId, 'activeGroup');
+			if (!addon.tabGroups.isGroupId(activeGroup)) break;
 
-			let activeGroup = (await browser.sessions.getWindowValue(windowId, 'activeGroup'));
-			let activeIndex = groups.findIndex(function(group){ return group.id === activeGroup; });
-			let newIndex = activeIndex - 1;
-			    newIndex = (newIndex < 0) ? groups.length-1 : newIndex;
-
-			activeGroup = groups[newIndex].id;
-			await browser.sessions.setWindowValue(windowId, 'activeGroup', activeGroup);
-
-			await core.toggleVisibleTabs(windowId, activeGroup, true);
-
+			await addon.tabGroups.moveBy(activeGroup, (command == 'move_group_earlier') ? -1 : 1).catch(error => console.error(error));
 			break;
 		}
 		default:
