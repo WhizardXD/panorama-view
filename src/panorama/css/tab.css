@@ -330,3 +330,20 @@ body.hide-new-tab-tiles .newtab {
 	outline: 3px solid var(--color-search-match);
 	outline-offset: 1px;
 }
+
+/* keyboard focus (only shown for keyboard use, :focus above stays as it was) */
+.tabs .tab:focus-visible {
+	outline: calc(2px * var(--pv-scale)) solid var(--color-group-text);
+	outline-offset: calc(-2px * var(--pv-scale));
+	border-radius: calc(8px * var(--pv-scale));
+}
+
+.tabs .newtab:focus-visible {
+	outline: calc(2px * var(--pv-scale)) solid var(--color-group-text);
+	outline-offset: calc(1px * var(--pv-scale));
+	border-radius: calc(5px * var(--pv-scale));
+}
+
+.newtab:focus-visible .border {
+	opacity: 0.3;
+}

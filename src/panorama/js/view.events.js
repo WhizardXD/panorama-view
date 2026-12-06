@@ -94,7 +94,7 @@ export async function tabRemoved(tabId, removeInfo) {
 		}
 		search.tabRemoved(tabId);
 
-		html.tabs.setActive();
+		html.tabs.setActive({keepFocus: true});
 		html.groups.fitTabs();
 	}
 }

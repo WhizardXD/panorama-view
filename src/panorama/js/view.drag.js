@@ -92,6 +92,10 @@ export async function groupDrop(e) {
 // ----
 
 // tab events
+export function getSelectedTabs() {
+	return [...selectedTabs];
+}
+
 export function selectTab(tabId) {
 
 	const tabNode = html.tabs.get(tabId);

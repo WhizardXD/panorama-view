@@ -197,3 +197,15 @@ body {
 
 	opacity: 0.2;
 }
+
+/* read by screen readers only */
+.visually-hidden {
+	width: 1px;
+	height: 1px;
+
+	position: absolute;
+
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}

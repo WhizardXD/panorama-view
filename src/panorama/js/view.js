@@ -9,6 +9,7 @@ import * as theme  from '/common/theme.js'
 import * as events from './view.events.js'
 import * as drag   from './view.drag.js'
 import * as search from './view.search.js'
+import * as keyboard from './view.keyboard.js'
 import {reconcile, locate} from './reconcile.js'
 import {normalizeScale} from './layout.js'
 import {isRect, placeMissing, freeSpot, MIN_FREE} from '/common/arrange.js'
@@ -54,6 +55,8 @@ document.addEventListener('DOMContentLoaded', async() => {
 
 	viewWindowId = (await browser.windows.getCurrent()).id;
 	viewTabId    = (await browser.tabs.getCurrent()).id;
+
+	keyboard.init();
 
 	// get options
 	const storage = await browser.storage.local.get();

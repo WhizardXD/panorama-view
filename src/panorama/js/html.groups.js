@@ -25,24 +25,26 @@ export function create(group) {
 	const top_left     = newElement('div', {class: 'top_left'});
 
 	// header
-	const name     = newElement('span', {class: 'name', content: group.title});
-	const input    = newElement('input', {type: 'text', value: group.title});
-	const tabCount = newElement('span', {class: 'tab_count'});
-	const close    = newElement('div', {class: 'close'});
+	const name     = newElement('span', {class: 'name', content: group.title, 'aria-hidden': 'true'});
+	const input    = newElement('input', {type: 'text', value: group.title, tabindex: -1, 'aria-label': i18n('pvGroupNameLabel')});
+	const tabCount = newElement('span', {class: 'tab_count', 'aria-hidden': 'true'});
+	const close    = newElement('div', {class: 'close', role: 'button', 'aria-label': i18n('pvCloseGroup')});
 
-	const header = newElement('div', {class: 'header'}, [name, input, tabCount, close]);
+	// focusable for keyboard users (see view.keyboard.js): Enter or F2 renames, Delete closes
+	const header = newElement('div', {class: 'header', tabindex: 0, role: 'button', 'aria-keyshortcuts': 'Enter F2 Delete'}, [name, input, tabCount, close]);
 	// ----
 
 	// newtab
-	const newtab = newElement('div', {class: 'newtab'}, [newElement('div', {class: 'border'})]);
+	const newtab = newElement('div', {class: 'newtab', tabindex: 0, role: 'option', 'aria-label': i18n('pvNewTab')}, [newElement('div', {class: 'border'})]);
 
 	// group
-	const tabs   = newElement('div', {class: 'tabs transition'}, [newtab]);
-	const resize = newElement('div', {class: 'resize'}, [top, right, bottom, left, top_right, bottom_right, bottom_left, top_left]);
-	const node   = newElement('div', {class: 'group', 'data-id': group.id}, [resize, header, tabs]);
+	const tabs   = newElement('div', {class: 'tabs transition', role: 'listbox', 'aria-label': i18n('pvTabListLabel')}, [newtab]);
+	const resize = newElement('div', {class: 'resize', 'aria-hidden': 'true'}, [top, right, bottom, left, top_right, bottom_right, bottom_left, top_left]);
+	const node   = newElement('div', {class: 'group', 'data-id': group.id, role: 'group'}, [resize, header, tabs]);
 	// ----
 
 	setColor(node, group.color);
+	label(node);
 
 	close.addEventListener('click', function(event) {
 		event.stopPropagation();
@@ -111,12 +113,34 @@ export function create(group) {
 
 	input.addEventListener('input', function(event) {
 		name.textContent = this.value;
+		label(node);
 	}, false);
 
 	input.addEventListener('keydown', function(event) {
 		if(event.key == 'Enter') {
 			input.blur();
 		}
+	}, false);
+
+	// Escape cancels the rename
+	let originalTitle = input.value;
+	input.addEventListener('focus', function(event) {
+		originalTitle = input.value;
+		header.removeAttribute('role'); // a button's content is hidden from screen readers
+	}, false);
+
+	input.addEventListener('keydown', function(event) {
+		if (event.key == 'Escape') {
+			event.preventDefault();
+			input.value = originalTitle;
+			name.textContent = originalTitle;
+			label(node);
+			input.blur();
+		}
+	}, false);
+
+	input.addEventListener('blur', function(event) {
+		header.setAttribute('role', 'button');
 	}, false);
 
 	input.addEventListener('blur', function(event) {
@@ -221,6 +245,20 @@ export function update(node, group) {
 		input.value      = group.title;
 	}
 	setColor(node, group.color);
+	label(node);
+}
+
+function i18n(name, substitutions) {
+	return browser.i18n.getMessage(name, substitutions);
+}
+
+// screen reader labels: the group by its title and tab count, the header by its title
+export function label(node) {
+	const title = node.querySelector('.header .name').textContent;
+	const count = node.querySelectorAll('.tabs > .tab').length;
+
+	node.setAttribute('aria-label', plurals.parse(i18n('pvGroupLabel', [title, String(count)])));
+	node.querySelector('.header').setAttribute('aria-label', title);
 }
 
 function setColor(node, color) {
@@ -271,6 +309,7 @@ export function fitTabsInGroup(tabGroupNode) {
 	const tabCount = Math.max(1, tabNodes.length - (options.hideNewTabTiles ? 1 : 0));
 
 	tabGroupNode.querySelector('.tab_count').textContent = tabNodes.length - 1;
+	label(tabGroupNode);
 
 	// fit
 	// clientWidth/clientHeight exclude the scrollbar (its space is reserved by

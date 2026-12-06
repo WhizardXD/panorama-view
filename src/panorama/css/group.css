@@ -242,3 +242,19 @@
 .group.search-nomatch {
 	opacity: 0.5;
 }
+
+/* keyboard focus on a group header */
+.group .header:focus {
+	outline: none;
+}
+
+.group .header:focus-visible {
+	outline: calc(2px * var(--pv-scale)) solid var(--color-group-text);
+	outline-offset: calc(2px * var(--pv-scale));
+	border-radius: calc(4px * var(--pv-scale));
+}
+
+/* the group a keyboard user is in comes to the front */
+.group:has(:focus-visible) {
+	z-index: 1000000000 !important;
+}

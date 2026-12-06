@@ -5,6 +5,7 @@ import {newElement} from '/common/html.js'
 import * as groups from './html.groups.js'
 import * as drag from './view.drag.js'
 import * as core from './view.js'
+import * as keyboard from './view.keyboard.js'
 
 
 // Close a tab; if it is already gone, drop its (ghost) tile instead of failing.
@@ -19,16 +20,17 @@ export function closeTab(tabId) {
 
 export function create(tab) {
 
-	const thumbnail = newElement('img', {class: 'thumbnail'});
-	const favicon   = newElement('img', {class: 'favicon'});
-	const close     = newElement('div', {class: 'close'});
+	const thumbnail = newElement('img', {class: 'thumbnail', alt: ''});
+	const favicon   = newElement('img', {class: 'favicon', alt: ''});
+	const close     = newElement('div', {class: 'close', role: 'button', 'aria-label': browser.i18n.getMessage('pvCloseTab')});
 	const title     = newElement('span');
 	const titleSpan = newElement('div', {class: 'title'}, [title]);
 	const context   = newElement('div', {class: 'context'})
 
 	const container = newElement('div', {class: 'container'}, [favicon, thumbnail, close, titleSpan]);
 
-	const node = newElement('div', {href: '', class: 'tab', draggable: 'true', 'data-id': tab.id, title: '', tabindex: 0}, [container, context]);
+	// arrow keys, Delete and more: see view.keyboard.js
+	const node = newElement('div', {href: '', class: 'tab', draggable: 'true', 'data-id': tab.id, title: '', tabindex: 0, role: 'option'}, [container, context]);
 
 	if (browser.tabs.warmup) {
 		node.addEventListener('mouseenter', () => {
@@ -99,6 +101,7 @@ export function get(tabId) {
 export async function update(tabNode, tab) {
 	if (tabNode) {
 		tabNode.querySelector('.title span').textContent = tab.title;
+		tabNode.setAttribute('aria-label', tab.pinned ? browser.i18n.getMessage('pvTabPinned', tab.title) : tab.title);
 
 		if (tab.cookieStoreId != 'firefox-default') {
 			const contextInfo = await browser.contextualIdentities.get(tab.cookieStoreId);
@@ -137,7 +140,9 @@ export async function updateThumbnail(tabNode, tabId, thumbnail) {
 	}
 }
 
-export async function setActive() {
+// Marks the most recently used tab and focuses it. With keepFocus, a keyboard
+// user's focus stays where it is (e.g. on the neighbour of a closed tab).
+export async function setActive({keepFocus = false} = {}) {
 
 	let tabs;
 	try {
@@ -155,13 +160,18 @@ export async function setActive() {
 	const tabNode    = get(activeTabId);
 	const activeNode = document.querySelector('.tab.active');
 
-	if (activeNode) activeNode.classList.remove('active');
+	if (activeNode) {
+		activeNode.classList.remove('active');
+		activeNode.removeAttribute('aria-current');
+	}
 	if (tabNode) {
 		tabNode.classList.add('active');
+		tabNode.setAttribute('aria-current', 'page');
 		// don't take the focus from the search box or a group title being typed in
 		const focused = document.activeElement;
-		if (!focused || !['INPUT', 'TEXTAREA'].includes(focused.tagName)) {
-			tabNode.focus();
+		const typing  = focused && ['INPUT', 'TEXTAREA'].includes(focused.tagName);
+		if (!typing && !(keepFocus && keyboard.hasKeyboardFocus())) {
+			keyboard.focus(tabNode);
 		}
 	}
 }
