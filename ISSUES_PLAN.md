@@ -116,6 +116,22 @@ test harness, so only their layout maths and the background code are tested.
 
 ## Priority 3: features
 
+Status (branch `claude/priority-3-features`, on top of priority 2). Like
+priority 2, the overview needs a check in a real Firefox: its keyboard, search
+and layout code is tested as plain modules, not in a browser.
+
+| Version | Issues | What changed |
+|---|---|---|
+| 0.10.8 | #62, #145, #119, #135 | "Arrange Groups" (toolbar button menu and the overview's context menu) lays groups out in a grid that fits the window. New native groups go into free space instead of the centre. |
+| 0.10.9 | #78, #20 | Search box in the overview (Ctrl+F, / or just start typing): dims tabs that don't match, the arrow keys step through matches, Enter switches to the selected tab, Escape closes it. |
+| 0.10.10 | #63 | Keyboard navigation between groups and tabs, and ARIA roles and labels for screen readers. |
+| 0.10.11 | #136 | Next/Previous Tab Group follow a stored group order. Menu entries move the active group earlier or later, or sort groups by position; the native tab bar follows the same order. Optional group numbers with order buttons. |
+| 0.10.12 | #154 | Option to show Panorama View in new tabs (off by default). |
+| 0.10.13 | #39, #48, #77 | "Move to Group" tab context menu; option to switch groups by clicking a header (off by default); backup format documented in `docs/backup-format.md` with a JSON schema. |
+| open | #19 | Asks for the tab bar's whole context menu inside the overview, which is separate from #39. Not started. |
+| none | #3 | No code: containers already work (`cookieStoreId` per tab). Ask what's missing. |
+| deferred | #122, #156, #53, #137 | Not started (see below). |
+
 | Issue(s) | Feature | Notes | Size |
 |---|---|---|---|
 | #62, #145, #119, #135 | Auto-arrange / grid layout | One "Arrange groups" action (grid fit) covers all four. Newly adopted native groups also need a better default position than the centre. | M |
@@ -144,4 +160,5 @@ test harness, so only their layout maths and the background code are tested.
 2. Data-loss fixes: done in 0.10.1 to 0.10.5 (see above); test by hand.
 3. Quick wins: done in 0.10.6 and 0.10.7 (see above); test by hand.
 4. Re-test and close #163, #162, #141, #160, #1, #73.
-5. Features: auto-arrange (#62 and related), search (#78), context menu (#39).
+5. Features: done in 0.10.8 to 0.10.13 (see above); test by hand, then close #62, #145, #119, #135, #78, #20, #63, #136, #154, #39, #48, #77, and answer #3.
+6. Later: #19, then the deferred features (#122, #156, #53, #137).
